@@ -1,6 +1,7 @@
 import { defaultLogTypes, logIcons, type LogEntry, type LogType, type Vehicle, type VehicleDocument, type VehicleInput } from "./model";
 import { earlierOdometer, isLogDate, OdometerWarning, validateLog, type LogInput } from "./logs/entries";
 import { defaultCurrencySymbol, isCurrencySymbol } from "./preferences";
+import { isSpinSequence, orderSpinSources, validateSpinSources, type GarageView, type SpinSequence, type SpinSource } from "./spin/model";
 
 export const garageStorageKey = "kage.garage";
 
@@ -8,6 +9,7 @@ export type GarageData = {
   version: 1;
   vehicles: Vehicle[];
   selectedVehicleId: string | null;
+  garageView: GarageView;
   currencySymbol: string;
   logs: LogEntry[];
   documents: VehicleDocument[];
@@ -22,6 +24,11 @@ type Storage = {
 type Photos = {
   copy(uri: string, vehicleId: string): string;
   remove(name: string): void;
+};
+
+type Spins = {
+  copy(sources: readonly SpinSource[], progress?: (copied: number) => void): Promise<SpinSequence>;
+  remove(spin: SpinSequence): void;
 };
 
 function isVehicle(value: unknown): value is Vehicle {
@@ -41,7 +48,7 @@ function nextId(rows: readonly { id: string }[]) {
   return id;
 }
 
-export function createGarageRepository(storage: Storage, photos: Photos) {
+export function createGarageRepository(storage: Storage, photos: Photos, spins?: Spins) {
   let tail = Promise.resolve();
 
   function enqueue<T>(operation: () => Promise<T>) {
@@ -53,7 +60,7 @@ export function createGarageRepository(storage: Storage, photos: Photos) {
   async function read(): Promise<GarageData> {
     const value = await storage.getItem(garageStorageKey);
     if (value === null) return {
-      version: 1, vehicles: [], selectedVehicleId: null, currencySymbol: defaultCurrencySymbol,
+      version: 1, vehicles: [], selectedVehicleId: null, garageView: "2d", currencySymbol: defaultCurrencySymbol,
       logs: [], documents: [], logTypes: [...defaultLogTypes],
     };
 
@@ -64,6 +71,9 @@ export function createGarageRepository(storage: Storage, photos: Photos) {
     }
     return {
       ...data,
+      garageView: data.garageView === "3d" ? "3d" : "2d",
+      vehicles: data.vehicles.map(vehicle => vehicle.spin != null && !isSpinSequence(vehicle.spin)
+        ? { ...vehicle, spin: null } : vehicle),
       currencySymbol: typeof data.currencySymbol === "string" && isCurrencySymbol(data.currencySymbol)
         ? data.currencySymbol.trim() : defaultCurrencySymbol,
       selectedVehicleId: data.vehicles.some(vehicle => vehicle.id === data.selectedVehicleId)
@@ -83,6 +93,13 @@ export function createGarageRepository(storage: Storage, photos: Photos) {
     }
   }
 
+  function removeSpin(spin: SpinSequence | null | undefined) {
+    if (!spin) return;
+    try { spins?.remove(spin); } catch {
+      // Once the data is saved, an unreferenced folder can be left behind safely.
+    }
+  }
+
   return {
     load: () => enqueue(read),
     save: (input: VehicleInput, existingId: string | undefined, photoUri: string | null | undefined) => enqueue(async () => {
@@ -97,7 +114,7 @@ export function createGarageRepository(storage: Storage, photos: Photos) {
       const id = existing?.id ?? nextId(data.vehicles);
       const newPhoto = photoUri ? photos.copy(photoUri, id) : null;
       const photoName = photoUri === undefined ? existing?.photoName ?? null : newPhoto;
-      const vehicle: Vehicle = { ...input, id, photoName };
+      const vehicle: Vehicle = { ...existing, ...input, id, photoName };
       let updated: GarageData;
       try {
         updated = await write({
@@ -189,6 +206,27 @@ export function createGarageRepository(storage: Storage, photos: Photos) {
       if (!logTypes.length) throw new Error("Keep at least one log type so you can add entries.");
       return write({ ...data, logTypes });
     }),
+    setGarageView: (view: GarageView) => enqueue(async () => {
+      const data = await read();
+      return data.garageView === view ? data : write({ ...data, garageView: view });
+    }),
+    setSpin: (vehicleId: string, sources: readonly SpinSource[] | null, progress?: (copied: number) => void) => enqueue(async () => {
+      const data = await read();
+      const vehicle = data.vehicles.find(row => row.id === vehicleId);
+      if (!vehicle || !spins) throw new Error("This bike’s 360° view is unavailable.");
+      if (!sources && !vehicle.spin) return data;
+      if (sources) validateSpinSources(sources);
+      const spin = sources ? await spins.copy(orderSpinSources(sources), progress) : null;
+      let updated: GarageData;
+      try {
+        updated = await write({ ...data, vehicles: data.vehicles.map(row => row.id === vehicleId ? { ...row, spin } : row) });
+      } catch (error) {
+        removeSpin(spin);
+        throw error;
+      }
+      removeSpin(vehicle.spin);
+      return updated;
+    }),
     select: (id: string) => enqueue(async () => {
       const data = await read();
       if (!data.vehicles.some(vehicle => vehicle.id === id)) throw new Error("This bike is no longer in the Garage.");
@@ -206,6 +244,7 @@ export function createGarageRepository(storage: Storage, photos: Photos) {
         selectedVehicleId: data.selectedVehicleId === id ? null : data.selectedVehicleId,
       });
       removePhoto(vehicle.photoName);
+      removeSpin(vehicle.spin);
       return updated;
     }),
   };

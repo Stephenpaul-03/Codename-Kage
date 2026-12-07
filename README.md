@@ -19,6 +19,8 @@ Add a bike with a name, model, year, registration, starting odometer and an opti
 
 Add fuel, service, repair, expense, insurance or PUC, note, and milestone logs. The timeline groups entries by month and supports search and category filters. Fuel logs record litres and whether you filled the tank.
 
+Switch the Garage to **3D** for a full-screen bike view with previous and next controls. Select **360° photos** to import 6–120 ordered images from your device. Give the photos numbered filenames in rotation order before importing. Kage saves the sequence offline and uses an original generic 3D bike when no sequence is available.
+
 Open Overview from the timeline or swipe in from the left edge. Insights shows mileage, spending, and distance. Docs tracks names and optional expiry dates, with highlights for documents that are expired or due within 30 days. Log types and the displayed currency are configurable in Settings.
 
 Vehicle data, documents, logs, and photos are stored locally. Open Settings, then Demo under Others, to try the shared controls, dialogs, navigation and feedback components.
@@ -58,6 +60,8 @@ npm run check:release
 `check:release` checks bundled fonts, TypeScript, ESLint, theme readability, modal behavior, pager geometry, identity configuration, and Android release configuration. See [docs/testing.md](docs/testing.md) for device checks.
 
 Run the **Kage Android APK** workflow manually from Actions. Its downloadable artifact includes an installable ARM64 preview APK and checksum. The test build uses the development signing key and a separate `.releasecheck` package ID.
+
+The **Kage Pocket Metro Bundle** workflow exports Android JavaScript and assets. Use its ZIP with a Kage development APK built with these same native modules. The standalone preview APK runs directly.
 
 Android release builds:
 

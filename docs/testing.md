@@ -19,3 +19,7 @@ Run `npm ci` and `npm run check:release` on a clean checkout. All fonts are incl
 - Add two full fills with a partial fill between them. Verify mileage on the second full fill and compare it with Insights. Switch bikes and verify spending totals stay separate.
 - Add, edit, and remove document expiry dates. Check a past date, today, 30 days away, and a document without expiry.
 - In Logs and currency, create and retire a log type that has entries. Verify its entries still appear under Other and changing the currency display preserves saved amounts.
+
+- Switch the Garage to 3D. Verify the generic model rotates, Pause stops it, and the arrows wrap through the bikes. Open the selected bike’s log.
+- Import photos numbered 1–12, including a double-digit filename. Check the order and playback after force-quitting, enabling airplane mode, and reopening Kage. Replace and remove the set, then verify the generic model returns and the original photos remain in the photo library.
+- Rotate the phone, enable reduced motion, and background and reopen Kage while rotating. Check the stage fits and playback stops when the app is in the background.

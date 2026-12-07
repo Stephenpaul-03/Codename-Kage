@@ -1,10 +1,11 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import React from "react";
 import type { VehicleInput } from "./model";
+import { garageSpins } from "./spin/media";
 import { garagePhotos } from "./photos";
 import { createGarageRepository, type GarageData } from "./repository";
 
-const repository = createGarageRepository(AsyncStorage, garagePhotos);
+const repository = createGarageRepository(AsyncStorage, garagePhotos, garageSpins);
 
 function useGarageState() {
   const [data, setData] = React.useState<GarageData | null>(null);
@@ -30,6 +31,8 @@ function useGarageState() {
     async setCurrencySymbol(symbol: string) { setData(await repository.setCurrencySymbol(symbol)); },
     async saveLogType(...args: Parameters<typeof repository.saveLogType>) { setData(await repository.saveLogType(...args)); },
     async retireLogType(id: string) { setData(await repository.retireLogType(id)); },
+    async setGarageView(...args: Parameters<typeof repository.setGarageView>) { setData(await repository.setGarageView(...args)); },
+    async setSpin(...args: Parameters<typeof repository.setSpin>) { setData(await repository.setSpin(...args)); },
     async select(id: string) { setData(await repository.select(id)); },
     async remove(id: string) { setData(await repository.remove(id)); },
   };
