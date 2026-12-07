@@ -1,3 +1,5 @@
+import type { SpinSequence } from "./spin/model";
+
 export type Vehicle = {
   id: string;
   name: string;
@@ -6,9 +8,10 @@ export type Vehicle = {
   registration: string;
   startingOdometer: number;
   photoName: string | null;
+  spin?: SpinSequence | null;
 };
 
-export type VehicleInput = Omit<Vehicle, "id" | "photoName">;
+export type VehicleInput = Omit<Vehicle, "id" | "photoName" | "spin">;
 
 export type LogEntry = {
   id: string;

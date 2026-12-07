@@ -1,0 +1,40 @@
+name: Kage Pocket Metro Bundle
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/pocket-metro-bundle.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  bundle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      EXPO_NO_TELEMETRY: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Export Android JavaScript and assets
+        run: |
+          npx expo export --platform android --no-bytecode --dump-assetmap --output-dir dist/pocket-metro
+          npx expo config --json --type public > dist/pocket-metro/app.config.json
+          test -s dist/pocket-metro/metadata.json
+          test -s dist/pocket-metro/assetmap.json
+          test -s dist/pocket-metro/app.config.json
+          (cd dist/pocket-metro && zip -q -r ../kage-pocket-metro.zip .)
+      - uses: actions/upload-artifact@v7
+        with:
+          name: kage-pocket-metro
+          path: dist/kage-pocket-metro.zip
+          if-no-files-found: error
+          retention-days: 14
