@@ -15,11 +15,13 @@ On macOS, run `npm run ios` for iOS. Use an Expo development build.
 
 ## Garage
 
-Add a bike with a name, model, year, registration, starting odometer and an optional photo. Tap a bike to open its timeline. Use Bike details to edit or delete the bike. Kage opens to the Garage on first launch and resumes the last selected bike when you reopen it.
+Add a bike with a name, model, year, registration, starting odometer and an optional photo. Tap a bike to open its timeline. Open Overview and select Info to manage the bike. Kage opens to the Garage on first launch and resumes the last selected bike when you reopen it.
 
 Add fuel, service, repair, expense, insurance or PUC, note, and milestone logs. The timeline groups entries by month and supports search and category filters. Fuel logs record litres and whether you filled the tank.
 
-Vehicle data, logs, and photos are stored locally. Open Settings, then Demo under Others, to try the shared controls, dialogs, navigation and feedback components.
+Open Overview from the timeline or swipe in from the left edge. Insights shows mileage, spending, and distance. Docs tracks names and optional expiry dates, with highlights for documents that are expired or due within 30 days. Log types and the displayed currency are configurable in Settings.
+
+Vehicle data, documents, logs, and photos are stored locally. Open Settings, then Demo under Others, to try the shared controls, dialogs, navigation and feedback components.
 
 ## App identity
 

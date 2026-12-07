@@ -53,6 +53,7 @@ export function SettingsScreen() {
       {!interfacePage ? <ScrollView style={{ width: split ? 340 : "100%", flexGrow: split ? 0 : 1 }} contentContainerStyle={{ padding: 20, gap: 22, paddingBottom: insets.bottom + 32 }}>
         <SettingsCardEntranceProvider>
             <SheetCard sectionLabel="Preferences" theme={theme} style={groupedCard}>
+              <ActionRow label="Logs and currency" description="Log types and cost display" icon="format-list-bulleted" theme={theme} onPress={() => navigation.navigate("LogPreferences")} />
               <ActionRow label="Appearance" description="Display mode and accent colors" icon="palette-outline" theme={theme} onPress={() => setPanel("appearance")} />
               <ActionRow label="Interface" description="Motion and navigation" icon="view-dashboard-outline" theme={theme} onPress={() => setInterfaceOpen(true)}
                 style={split ? { backgroundColor: theme.colors.secondaryContainer } : undefined} />

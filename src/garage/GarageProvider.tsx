@@ -25,6 +25,11 @@ function useGarageState() {
     },
     async saveLog(...args: Parameters<typeof repository.saveLog>) { setData(await repository.saveLog(...args)); },
     async removeLog(vehicleId: string, id: string) { setData(await repository.removeLog(vehicleId, id)); },
+    async saveDocument(...args: Parameters<typeof repository.saveDocument>) { setData(await repository.saveDocument(...args)); },
+    async removeDocument(...args: Parameters<typeof repository.removeDocument>) { setData(await repository.removeDocument(...args)); },
+    async setCurrencySymbol(symbol: string) { setData(await repository.setCurrencySymbol(symbol)); },
+    async saveLogType(...args: Parameters<typeof repository.saveLogType>) { setData(await repository.saveLogType(...args)); },
+    async retireLogType(id: string) { setData(await repository.retireLogType(id)); },
     async select(id: string) { setData(await repository.select(id)); },
     async remove(id: string) { setData(await repository.remove(id)); },
   };
