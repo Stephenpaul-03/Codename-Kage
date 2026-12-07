@@ -99,3 +99,82 @@ test('an unsupported saved version cannot be overwritten by a new bike', async (
   await assert.rejects(repo.save(ronin, undefined, null), /Unsupported garage data/);
   await assert.rejects(repo.load(), /Unsupported garage data/);
 });
+
+const { isLogDate, logInput, OdometerWarning, timelineSections } = load('src/garage/logs/entries.ts');
+
+const fill = {
+  date: '2026-12-07', odometer: 501, cost: 0, title: '', notes: 'On the way home',
+  fuel: { litres: 4.25, fullTank: false },
+};
+const service = {
+  date: '2026-11-29', odometer: 420, cost: null, title: 'Chain clean', notes: 'Cleaned with brush', fuel: null,
+};
+
+test('logs save offline per bike, can be edited, and retain their category and fuel fields', async () => {
+  const { restart, setRaw } = fixture();
+  const repo = restart();
+  const { vehicle: first } = await repo.save(ronin, undefined, null);
+  const { vehicle: second } = await repo.save(splendor, undefined, null);
+  const [firstSave] = await Promise.all([
+    repo.saveLog(first.id, 'fuel', fill),
+    repo.saveLog(second.id, 'service', { ...service, odometer: null }),
+  ]);
+  const entry = firstSave.logs[0];
+  const restored = await restart().load();
+  assert.equal(restored.logs.length, 2);
+  assert.equal(restored.logs[1].vehicleId, second.id);
+  assert.equal(restored.logs[0].cost, 0);
+  await assert.rejects(repo.saveLog(second.id, 'service', service, entry.id), /no longer exists/);
+  await repo.removeLog(second.id, entry.id);
+  assert.equal((await repo.load()).logs.length, 2);
+
+  setRaw(JSON.stringify({ ...restored, logTypes: restored.logTypes.filter(type => type.id !== 'fuel') }));
+  const edited = await repo.saveLog(first.id, 'other', { ...fill, notes: 'Updated' }, entry.id);
+  assert.deepEqual(edited.logs[0], { ...entry, notes: 'Updated' });
+  await repo.removeLog(first.id, entry.id);
+  assert.deepEqual((await restart().load()).logs, [restored.logs[1]]);
+});
+
+test('backdated odometer checks ignore later entries and require confirmation of the latest earlier reading', async () => {
+  const { restart } = fixture();
+  const repo = restart();
+  const { vehicle } = await repo.save(ronin, undefined, null);
+  const { logs } = await repo.saveLog(vehicle.id, 'fuel', fill);
+  await repo.saveLog(vehicle.id, 'service', service);
+  const low = { ...service, date: '2026-12-01', odometer: 390 };
+  await assert.rejects(repo.saveLog(vehicle.id, 'service', low), error => error instanceof OdometerWarning && error.previous === 420);
+  await repo.saveLog(vehicle.id, 'service', { ...service, date: '2026-11-30', odometer: 450 });
+  await assert.rejects(repo.saveLog(vehicle.id, 'service', low, undefined, 420), error => error instanceof OdometerWarning && error.previous === 450);
+  await repo.saveLog(vehicle.id, 'service', low, undefined, 450);
+  await repo.saveLog(vehicle.id, 'fuel', { ...fill, odometer: 480 }, logs[0].id);
+  assert.equal((await restart().load()).logs.length, 4);
+});
+
+test('fuel validation rejects missing odometers, zero litres and invalid dates without saving', async () => {
+  const { restart } = fixture();
+  const repo = restart();
+  const { vehicle } = await repo.save(ronin, undefined, null);
+  await assert.rejects(repo.saveLog(vehicle.id, 'fuel', { ...fill, odometer: null }), /odometer/);
+  await assert.rejects(repo.saveLog(vehicle.id, 'fuel', { ...fill, fuel: { ...fill.fuel, litres: 0 } }), /litres/);
+  await assert.rejects(repo.saveLog(vehicle.id, 'fuel', { ...fill, date: '2026-02-30' }), /valid date/);
+  assert.equal((await repo.load()).logs.length, 0);
+  assert.equal(isLogDate('2024-02-29'), true);
+  assert.equal(isLogDate('2026-02-29'), false);
+  assert.deepEqual(logInput({ ...fill, odometer: '0', cost: '', litres: '4,25', fullTank: true }, true), {
+    ...fill, odometer: 0, cost: null, fuel: { litres: 4.25, fullTank: true },
+  });
+});
+
+test('timeline groups by descending month and combines category with case-insensitive search', async () => {
+  const { restart } = fixture();
+  const repo = restart();
+  const { vehicle } = await repo.save(ronin, undefined, null);
+  await repo.saveLog(vehicle.id, 'fuel', fill);
+  await repo.saveLog(vehicle.id, 'service', service);
+  const { logs, logTypes } = await repo.saveLog(vehicle.id, 'note', { ...service, date: '2026-12-01', title: 'Brush replacement' });
+  assert.deepEqual(timelineSections(logs, logTypes, null, '').map(section => section.key), ['2026-12', '2026-11']);
+  assert.deepEqual(timelineSections(logs, logTypes, null, ' BRUSH ').flatMap(s => s.data.map(row => row.typeId)), ['note', 'service']);
+  assert.deepEqual(timelineSections(logs, logTypes, 'service', 'brush').flatMap(s => s.data.map(row => row.typeId)), ['service']);
+  assert.deepEqual(timelineSections(logs, logTypes, 'fuel', 'brush'), []);
+  assert.equal(timelineSections(logs, logTypes, null, 'fuel')[0].data[0].typeId, 'fuel');
+});

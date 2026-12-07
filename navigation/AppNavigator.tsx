@@ -3,7 +3,8 @@ import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { useTheme } from "react-native-paper";
 import { useMotionEnabled } from "@/components/animations/Motion";
 import { GarageScreen } from "@/src/garage/GarageScreen";
-import { VehicleScreen } from "@/src/garage/VehicleScreen";
+import { VehicleDetailsScreen } from "@/src/garage/VehicleDetailsScreen";
+import { VehicleTimelineScreen } from "@/src/garage/logs/VehicleTimelineScreen";
 import { SettingsScreen } from "@/src/settings/SettingsScreen";
 import type { RootParamList } from "./types";
 import { ComponentDemoScreen } from "@/src/screens/ComponentDemoScreen";
@@ -13,7 +14,8 @@ export function AppNavigator() {
   const motion = useMotionEnabled();
   return <Stack.Navigator screenOptions={{ headerShown: false, contentStyle: { backgroundColor: theme.colors.background }, animation: motion ? "slide_from_right" : "none" }}>
     <Stack.Screen name="Garage" component={GarageScreen} />
-    <Stack.Screen name="Vehicle" component={VehicleScreen} />
+    <Stack.Screen name="Vehicle" component={VehicleTimelineScreen} />
+    <Stack.Screen name="VehicleDetails" component={VehicleDetailsScreen} />
     <Stack.Screen name="ComponentDemo" component={ComponentDemoScreen} />
     <Stack.Screen name="Settings" component={SettingsScreen} />
   </Stack.Navigator>;

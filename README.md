@@ -15,9 +15,11 @@ On macOS, run `npm run ios` for iOS. Use an Expo development build.
 
 ## Garage
 
-Add a bike with a name, model, year, registration, starting odometer and an optional photo. Tap a bike to open its details, edit it or delete it. Kage opens to the Garage on first launch and resumes the last selected bike when you reopen it.
+Add a bike with a name, model, year, registration, starting odometer and an optional photo. Tap a bike to open its timeline. Use Bike details to edit or delete the bike. Kage opens to the Garage on first launch and resumes the last selected bike when you reopen it.
 
-Vehicle data and photos are stored locally. Open Settings, then Demo under Others, to try the shared controls, dialogs, navigation and feedback components.
+Add fuel, service, repair, expense, insurance or PUC, note, and milestone logs. The timeline groups entries by month and supports search and category filters. Fuel logs record litres and whether you filled the tank.
+
+Vehicle data, logs, and photos are stored locally. Open Settings, then Demo under Others, to try the shared controls, dialogs, navigation and feedback components.
 
 ## App identity
 
@@ -36,7 +38,7 @@ Run the configure command **before the first native build**. If generated native
 | Location | Responsibility |
 | --- | --- |
 | `app.identity.json` | App name, scheme, and native package IDs |
-| `src/garage/` | Garage screens, vehicle data, local persistence and photo storage |
+| `src/garage/` | Garage, vehicle timelines, log sheets, local persistence and photo storage |
 | `src/screens/` | Component gallery |
 | `src/settings/` | General app settings, with adaptive presentation |
 | `navigation/` | Native stack and shared pager geometry |

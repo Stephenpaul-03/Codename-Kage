@@ -1,4 +1,5 @@
 import { defaultLogTypes, type LogEntry, type LogType, type Vehicle, type VehicleDocument, type VehicleInput } from "./model";
+import { earlierOdometer, OdometerWarning, validateLog, type LogInput } from "./logs/entries";
 
 export const garageStorageKey = "kage.garage";
 
@@ -29,6 +30,13 @@ function isVehicle(value: unknown): value is Vehicle {
     && (vehicle.year === null || Number.isSafeInteger(vehicle.year))
     && Number.isFinite(vehicle.startingOdometer) && vehicle.startingOdometer >= 0
     && (vehicle.photoName === null || /^[a-z0-9-]+\.[a-z0-9]+$/i.test(vehicle.photoName));
+}
+
+function nextId(rows: readonly { id: string }[]) {
+  const timestamp = Date.now().toString(36);
+  let id = timestamp;
+  for (let suffix = 1; rows.some(row => row.id === id); suffix++) id = `${timestamp}-${suffix}`;
+  return id;
 }
 
 export function createGarageRepository(storage: Storage, photos: Photos) {
@@ -82,11 +90,7 @@ export function createGarageRepository(storage: Storage, photos: Photos) {
         throw new Error("Check the name, model year and starting odometer.");
       }
 
-      const timestamp = Date.now().toString(36);
-      let id = existing?.id ?? timestamp;
-      for (let suffix = 1; !existing && data.vehicles.some(vehicle => vehicle.id === id); suffix++) {
-        id = `${timestamp}-${suffix}`;
-      }
+      const id = existing?.id ?? nextId(data.vehicles);
       const newPhoto = photoUri ? photos.copy(photoUri, id) : null;
       const photoName = photoUri === undefined ? existing?.photoName ?? null : newPhoto;
       const vehicle: Vehicle = { ...input, id, photoName };
@@ -103,6 +107,39 @@ export function createGarageRepository(storage: Storage, photos: Photos) {
       }
       if (existing && existing.photoName !== photoName) removePhoto(existing.photoName);
       return { data: updated, vehicle };
+    }),
+    saveLog: (vehicleId: string, typeId: string, input: LogInput, id?: string, acknowledgedReading?: number) => enqueue(async () => {
+      const data = await read();
+      const vehicle = data.vehicles.find(row => row.id === vehicleId);
+      if (!vehicle) throw new Error("This bike is no longer in the Garage.");
+      const existing = id ? data.logs.find(log => log.id === id && log.vehicleId === vehicleId) : undefined;
+      if (id && !existing) throw new Error("This log no longer exists.");
+      const category = data.logTypes.find(type => type.id === typeId);
+      if (!existing && !category) throw new Error("This log type is no longer available.");
+      const fuel = existing ? existing.fuel !== null : category?.fuel === true;
+      const error = validateLog(input, fuel);
+      if (error) throw new Error(error);
+
+      const previous = earlierOdometer(vehicle, data.logs, input.date, id);
+      if (input.odometer !== null && input.odometer < previous && acknowledgedReading !== previous) {
+        throw new OdometerWarning(previous);
+      }
+      const entry: LogEntry = {
+        ...input,
+        id: existing?.id ?? nextId(data.logs),
+        vehicleId,
+        typeId: existing?.typeId ?? typeId,
+        fuel: fuel ? input.fuel : null,
+      };
+      return write({
+        ...data,
+        logs: existing ? data.logs.map(log => log.id === entry.id ? entry : log) : [...data.logs, entry],
+      });
+    }),
+    removeLog: (vehicleId: string, id: string) => enqueue(async () => {
+      const data = await read();
+      const logs = data.logs.filter(log => log.id !== id || log.vehicleId !== vehicleId);
+      return logs.length === data.logs.length ? data : write({ ...data, logs });
     }),
     select: (id: string) => enqueue(async () => {
       const data = await read();
