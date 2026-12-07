@@ -13,15 +13,11 @@ npm run android
 
 On macOS, run `npm run ios` for iOS. Use an Expo development build.
 
-## What you will see
+## Garage
 
-- **Pages:** Page 2, Page 1, and Page 3 each show an empty state. The app opens on Page 1.
-- **Component demo:** open Settings, then Demo under Others, to try the shared controls, dialogs, navigation, and feedback components.
-- **Settings:** Appearance, Interface, About, and Support. Display mode, true black, accents, motion, and rail position persist locally.
+Add a bike with a name, model, year, registration, starting odometer and an optional photo. Tap a bike to open its details, edit it or delete it. Kage opens to the Garage on first launch and resumes the last selected bike when you reopen it.
 
-The template uses one large, rounded visual style with Mono as the default. Accents highlight controls without tinting cards or page backgrounds. Legacy style preferences are ignored.
-
-Phone and portrait-tablet layouts have a bottom navigation bar. Landscape tablets get a side rail. Wide tablet settings use a master/detail layout. Horizontal page swipes and navigation taps share an animated position.
+Vehicle data and photos are stored locally. Open Settings, then Demo under Others, to try the shared controls, dialogs, navigation and feedback components.
 
 ## App identity
 
@@ -40,18 +36,14 @@ Run the configure command **before the first native build**. If generated native
 | Location | Responsibility |
 | --- | --- |
 | `app.identity.json` | App name, scheme, and native package IDs |
-| `src/config/app.ts` | Three page identities, labels, and icons |
-| `src/screens/` | Example product pages; replace these for each app |
+| `src/garage/` | Garage screens, vehicle data, local persistence and photo storage |
+| `src/screens/` | Component gallery |
 | `src/settings/` | General app settings, with adaptive presentation |
 | `navigation/` | Native stack and shared pager geometry |
 | `components/` | Product-independent UI, navigation controls, modals, alerts, search, editing, dates, cards, and motion |
 | `hooks/` | Appearance preferences, window sizing, and modal behavior |
 | `theme/` | Neutral Mono surfaces, accent colors, typography, and rounded expressive styling |
 | `plugins/`, `scripts/` | Native configuration, identity setup, checks, and release tooling |
-
-The example shell deliberately has three pages. Replace its page registry and rendering in `src/config/app.ts` and `src/screens/MainScreen.tsx`. To change the number of tabs, also generalize `navigation/pagerGeometry.ts`, which currently describes a three-page pager.
-
-The shared `EntityEditLayout` owns presentation only. Callers provide values, validation, save behavior, and optional additional fields. It has no account, currency, category, Redux, or database dependency.
 
 ## Checks and builds
 

@@ -32,7 +32,15 @@
       ],
       "expo-asset",
       "./plugins/withAndroidRelease",
-      "./plugins/withSystemNavigationBar"
+      "./plugins/withSystemNavigationBar",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow Kage to access photos you choose for your bikes.",
+          "cameraPermission": false,
+          "microphonePermission": false
+        }
+      ]
     ],
     "experiments": {
       "reactCompiler": true
