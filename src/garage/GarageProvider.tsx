@@ -23,6 +23,8 @@ function useGarageState() {
       setData(result.data);
       return result.vehicle;
     },
+    async saveLog(...args: Parameters<typeof repository.saveLog>) { setData(await repository.saveLog(...args)); },
+    async removeLog(vehicleId: string, id: string) { setData(await repository.removeLog(vehicleId, id)); },
     async select(id: string) { setData(await repository.select(id)); },
     async remove(id: string) { setData(await repository.remove(id)); },
   };

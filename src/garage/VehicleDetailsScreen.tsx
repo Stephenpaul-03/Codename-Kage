@@ -11,7 +11,7 @@ import { vehiclePhotoUri } from "./photos";
 import { VehicleEditor } from "./VehicleEditor";
 import { VehiclePhoto } from "./VehiclePhoto";
 
-export function VehicleScreen({ navigation, route }: NativeStackScreenProps<RootParamList, "Vehicle">) {
+export function VehicleDetailsScreen({ navigation, route }: NativeStackScreenProps<RootParamList, "VehicleDetails">) {
   const colors = useGaragePalette();
   const { data, remove } = useGarage();
   const vehicle = data?.vehicles.find(item => item.id === route.params.id);
@@ -46,9 +46,9 @@ export function VehicleScreen({ navigation, route }: NativeStackScreenProps<Root
 
   return <SafeAreaView style={[styles.screen, { backgroundColor: colors.background }]}>
     <ScrollView contentContainerStyle={styles.content}>
-      <Pressable accessibilityRole="button" onPress={() => navigation.popTo("Garage")} style={styles.action}>
+      <Pressable accessibilityRole="button" onPress={() => navigation.goBack()} style={styles.action}>
         <MaterialCommunityIcons name="arrow-left" size={22} color={colors.text} />
-        <Text style={[garageType.label, { color: colors.text }]}>Garage</Text>
+        <Text style={[garageType.label, { color: colors.text }]}>Timeline</Text>
       </Pressable>
       {vehicle ? <>
         <Text accessibilityRole="header" style={[garageType.heading, { color: colors.text }]}>{vehicle.name}</Text>

@@ -169,6 +169,7 @@ export function UniversalSearchBar({
             ref={inputRef}
             value={value}
             onChangeText={onChangeText}
+            accessibilityLabel={placeholder}
             placeholder={placeholder}
             autoFocus={autoFocus}
             onBlur={() => setIsFocused(false)}
@@ -190,6 +191,7 @@ export function UniversalSearchBar({
           ref={inputRef}
           value={value}
           onChangeText={onChangeText}
+          accessibilityLabel={placeholder}
           placeholder={placeholder}
           autoFocus={autoFocus}
           onBlur={() => setIsFocused(false)}
