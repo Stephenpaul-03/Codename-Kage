@@ -1,5 +1,6 @@
 import { StyleSheet } from "react-native";
 import { useTheme } from "react-native-paper";
+import { useAppTheme } from "@/hooks/use-app-theme";
 import { fontFamilies } from "@/theme/typography";
 
 const palettes = {
@@ -14,7 +15,11 @@ const palettes = {
 };
 
 export function useGaragePalette() {
-  return useTheme().dark ? palettes.dark : palettes.light;
+  const theme = useTheme();
+  const { themeId, trueBlack } = useAppTheme();
+  const base = theme.dark ? palettes.dark : palettes.light;
+  const surfaces = theme.dark && trueBlack ? { ...base, background: "#000000", panel: "#101112", recessed: "#08090A" } : base;
+  return themeId === "mono" ? surfaces : { ...surfaces, accent: theme.colors.primary, onAccent: theme.colors.onPrimary };
 }
 
 export const garageType = StyleSheet.create({

@@ -3,5 +3,6 @@ export type RootParamList = {
   Vehicle: { id: string };
   VehicleDetails: { id: string };
   Settings: undefined;
+  LogPreferences: undefined;
   ComponentDemo: undefined;
 };

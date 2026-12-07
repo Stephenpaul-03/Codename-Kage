@@ -178,3 +178,86 @@ test('timeline groups by descending month and combines category with case-insens
   assert.deepEqual(timelineSections(logs, logTypes, 'fuel', 'brush'), []);
   assert.equal(timelineSections(logs, logTypes, null, 'fuel')[0].data[0].typeId, 'fuel');
 });
+
+const { documentsByExpiry, expiryDays, vehicleInsights } = load('src/garage/overview/metrics.ts');
+const { formatLogCost } = load('src/garage/preferences.ts');
+
+test('mileage includes partial fills between full tanks and spending stays scoped to one bike', async () => {
+  const { restart } = fixture();
+  const repo = restart();
+  const { vehicle } = await repo.save(ronin, undefined, null);
+  const { vehicle: second } = await repo.save(splendor, undefined, null);
+  const fills = [
+    { date: '2026-11-29', odometer: 220, fuel: { litres: 3, fullTank: false }, cost: 200 },
+    { date: '2026-11-30', odometer: 250, fuel: { litres: 9, fullTank: true }, cost: 900 },
+    { date: '2026-12-01', odometer: 350, fuel: { litres: 2, fullTank: false }, cost: 200 },
+    { date: '2026-12-02', odometer: 500, fuel: { litres: 8, fullTank: true }, cost: 800 },
+    { date: '2026-12-03', odometer: 650, fuel: { litres: 5, fullTank: true }, cost: 500 },
+  ];
+  for (const input of fills) await repo.saveLog(vehicle.id, 'fuel', { ...fill, ...input });
+  await repo.saveLog(second.id, 'service', { ...service, cost: 1000, odometer: null });
+  const { logs } = await repo.retireLogType('fuel');
+  const stats = vehicleInsights(vehicle, [...logs].reverse(), '2026-12-05');
+  assert.equal(stats.odometer, 650);
+  assert.equal(stats.distance, 458);
+  assert.deepEqual([...stats.mileageById.values()], [25, 30]);
+  assert.equal(stats.averageMileage, 27.5);
+  assert.equal(stats.lastMileage, 30);
+  assert.equal(stats.totalSpent, 2600);
+  assert.equal(stats.monthSpent, 1500);
+  assert.equal(stats.costPerKm, 2600 / 458);
+  assert.equal(vehicleInsights(second, logs, '2026-12-05').costPerKm, null);
+});
+
+test('documents sort by expiry, use calendar days, and can only be changed on their own bike', async () => {
+  const { restart } = fixture();
+  const repo = restart();
+  const { vehicle } = await repo.save(ronin, undefined, null);
+  const { vehicle: second } = await repo.save(splendor, undefined, null);
+  const { documents: [insurance] } = await repo.saveDocument(vehicle.id, 'Insurance', '2026-12-17');
+  await repo.saveDocument(vehicle.id, 'Registration', null);
+  await repo.saveDocument(vehicle.id, 'PUC', '2026-12-06');
+  await assert.rejects(repo.saveDocument(second.id, 'Insurance', null, insurance.id), /no longer exists/);
+  await assert.rejects(repo.saveDocument(vehicle.id, 'Invalid', '2026-02-30'), /expiry date/);
+  await repo.removeDocument(second.id, insurance.id);
+  const { documents } = await restart().load();
+  assert.deepEqual(documentsByExpiry(documents).map(doc => doc.name), ['PUC', 'Insurance', 'Registration']);
+  assert.equal(expiryDays('2026-12-06', '2026-12-07'), -1);
+  assert.equal(expiryDays('2026-12-07', '2026-12-07'), 0);
+  assert.equal(expiryDays('2027-01-06', '2026-12-07'), 30);
+  await repo.saveDocument(vehicle.id, 'Renewed insurance', '2027-12-17', insurance.id);
+  assert.ok((await repo.load()).documents.some(doc => doc.id === insurance.id && doc.name === 'Renewed insurance'));
+});
+
+test('legacy garages default to rupees and display preferences do not change saved amounts', async () => {
+  const { restart, setRaw } = fixture();
+  const repo = restart();
+  const { vehicle } = await repo.save(ronin, undefined, null);
+  const stored = await repo.saveLog(vehicle.id, 'expense', { ...service, cost: 1250.5 });
+  delete stored.currencySymbol;
+  setRaw(JSON.stringify(stored));
+  assert.equal((await restart().load()).currencySymbol, '₹');
+  await repo.setCurrencySymbol(' USD ');
+  const data = await restart().load();
+  assert.equal(data.currencySymbol, 'USD');
+  assert.equal(data.logs[0].cost, 1250.5);
+  assert.equal(formatLogCost(data.logs[0].cost, data.currencySymbol), 'USD 1,250.5');
+});
+
+test('custom categories can change their setup while retired entries remain visible under Other', async () => {
+  const { restart } = fixture();
+  const repo = restart();
+  const { vehicle } = await repo.save(ronin, undefined, null);
+  const input = { name: '  Touring fuel  ', color: '#5A6B7C', icon: 'fuel', fuel: true };
+  const { logTypes } = await repo.saveLogType(input);
+  const type = logTypes.at(-1);
+  assert.equal(type.name, 'Touring fuel');
+  const { logs: [prior] } = await repo.saveLog(vehicle.id, type.id, fill);
+  await repo.saveLogType({ ...input, name: 'Touring expense', fuel: false }, type.id);
+  await repo.saveLog(vehicle.id, type.id, { ...service, odometer: null });
+  const retired = await repo.retireLogType(type.id);
+  assert.deepEqual(retired.logs[0], prior);
+  assert.equal(retired.logs[1].fuel, null);
+  assert.equal(timelineSections(retired.logs, retired.logTypes, 'other', 'other').flatMap(section => section.data).length, 2);
+  await assert.rejects(repo.saveLog(vehicle.id, type.id, fill), /no longer available/);
+});

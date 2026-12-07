@@ -1,5 +1,6 @@
-import { defaultLogTypes, type LogEntry, type LogType, type Vehicle, type VehicleDocument, type VehicleInput } from "./model";
-import { earlierOdometer, OdometerWarning, validateLog, type LogInput } from "./logs/entries";
+import { defaultLogTypes, logIcons, type LogEntry, type LogType, type Vehicle, type VehicleDocument, type VehicleInput } from "./model";
+import { earlierOdometer, isLogDate, OdometerWarning, validateLog, type LogInput } from "./logs/entries";
+import { defaultCurrencySymbol, isCurrencySymbol } from "./preferences";
 
 export const garageStorageKey = "kage.garage";
 
@@ -7,6 +8,7 @@ export type GarageData = {
   version: 1;
   vehicles: Vehicle[];
   selectedVehicleId: string | null;
+  currencySymbol: string;
   logs: LogEntry[];
   documents: VehicleDocument[];
   logTypes: LogType[];
@@ -51,7 +53,7 @@ export function createGarageRepository(storage: Storage, photos: Photos) {
   async function read(): Promise<GarageData> {
     const value = await storage.getItem(garageStorageKey);
     if (value === null) return {
-      version: 1, vehicles: [], selectedVehicleId: null,
+      version: 1, vehicles: [], selectedVehicleId: null, currencySymbol: defaultCurrencySymbol,
       logs: [], documents: [], logTypes: [...defaultLogTypes],
     };
 
@@ -62,6 +64,8 @@ export function createGarageRepository(storage: Storage, photos: Photos) {
     }
     return {
       ...data,
+      currencySymbol: typeof data.currencySymbol === "string" && isCurrencySymbol(data.currencySymbol)
+        ? data.currencySymbol.trim() : defaultCurrencySymbol,
       selectedVehicleId: data.vehicles.some(vehicle => vehicle.id === data.selectedVehicleId)
         ? data.selectedVehicleId : null,
     };
@@ -140,6 +144,50 @@ export function createGarageRepository(storage: Storage, photos: Photos) {
       const data = await read();
       const logs = data.logs.filter(log => log.id !== id || log.vehicleId !== vehicleId);
       return logs.length === data.logs.length ? data : write({ ...data, logs });
+    }),
+    saveDocument: (vehicleId: string, name: string, expiry: string | null, id?: string) => enqueue(async () => {
+      const data = await read();
+      if (!data.vehicles.some(vehicle => vehicle.id === vehicleId)) throw new Error("This bike is no longer in the Garage.");
+      if (!name.trim() || (expiry !== null && !isLogDate(expiry))) throw new Error("Check the document name and expiry date.");
+      const existing = id ? data.documents.find(doc => doc.id === id && doc.vehicleId === vehicleId) : undefined;
+      if (id && !existing) throw new Error("This document no longer exists.");
+      const document = { id: existing?.id ?? nextId(data.documents), vehicleId, name: name.trim(), expiry };
+      return write({
+        ...data,
+        documents: existing ? data.documents.map(doc => doc.id === document.id ? document : doc) : [...data.documents, document],
+      });
+    }),
+    removeDocument: (vehicleId: string, id: string) => enqueue(async () => {
+      const data = await read();
+      const documents = data.documents.filter(doc => doc.id !== id || doc.vehicleId !== vehicleId);
+      return documents.length === data.documents.length ? data : write({ ...data, documents });
+    }),
+    setCurrencySymbol: (symbol: string) => enqueue(async () => {
+      if (!isCurrencySymbol(symbol)) throw new Error("Enter a currency symbol or code up to eight characters.");
+      const data = await read();
+      return data.currencySymbol === symbol.trim() ? data : write({ ...data, currencySymbol: symbol.trim() });
+    }),
+    saveLogType: (input: Omit<LogType, "id">, id?: string) => enqueue(async () => {
+      const data = await read();
+      const name = input.name.trim();
+      if (!name || name.length > 40 || !Object.hasOwn(logIcons, input.icon) || !/^#[a-f0-9]{6}$/i.test(input.color)) {
+        throw new Error("Check the log type’s name, icon and colour.");
+      }
+      const existing = id ? data.logTypes.find(type => type.id === id) : undefined;
+      if (id && !existing) throw new Error("This log type is no longer available.");
+      const usedIds = [...data.logTypes, ...data.logs.map(log => ({ id: log.typeId }))];
+      const type: LogType = { ...input, name, id: existing?.id ?? nextId(usedIds) };
+      return write({
+        ...data,
+        logTypes: existing ? data.logTypes.map(row => row.id === type.id ? type : row) : [...data.logTypes, type],
+      });
+    }),
+    retireLogType: (id: string) => enqueue(async () => {
+      const data = await read();
+      const logTypes = data.logTypes.filter(type => type.id !== id);
+      if (logTypes.length === data.logTypes.length) return data;
+      if (!logTypes.length) throw new Error("Keep at least one log type so you can add entries.");
+      return write({ ...data, logTypes });
     }),
     select: (id: string) => enqueue(async () => {
       const data = await read();

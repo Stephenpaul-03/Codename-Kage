@@ -86,8 +86,8 @@ export function timelineSections(
 ) {
   const query = search.trim().toLocaleLowerCase();
   const sorted = entries.filter(entry => {
-    if (category !== null && entry.typeId !== category) return false;
     const type = typeForLog(types, entry.typeId);
+    if (category !== null && type.id !== category) return false;
     return [entry.title, entry.notes, type.name].some(value => value.toLocaleLowerCase().includes(query));
   }).sort((a, b) => b.date.localeCompare(a.date) || (b.odometer ?? -1) - (a.odometer ?? -1));
 

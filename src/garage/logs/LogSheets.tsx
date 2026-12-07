@@ -1,23 +1,19 @@
 import React from "react";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
-import { Alert, Keyboard, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { Alert, Keyboard, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Button, Switch, TextInput } from "react-native-paper";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { InlineDatePicker } from "@/components/datepicker/DatePickerModal";
 import { AnimatedPaperModal } from "@/components/modal/modal";
-import { useTabletLayout } from "@/hooks/use-tablet-layout";
 import { formatOdometer, garageType, useGaragePalette } from "../appearance";
+import { GarageDateField } from "../GarageDateField";
+import { defaultCurrencySymbol, formatLogCost } from "../preferences";
 import { useGarage } from "../GarageProvider";
 import { logIcons, type LogEntry, type LogType } from "../model";
 import { formatLogDate, logInput, OdometerWarning, todayLogDate, validateLog, type LogDraft } from "./entries";
 
 export type LogSheetState =
   | { kind: "picker" }
-  | { kind: "detail"; entry: LogEntry; category: LogType }
+  | { kind: "detail"; entry: LogEntry; category: LogType; mileage?: number }
   | { kind: "form"; category: LogType; entry?: LogEntry };
-
-const money = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 2, minimumFractionDigits: 0 });
-export const formatLogCost = (amount: number) => money.format(amount);
 
 export function LogSheets({ sheet, visible, vehicleId, odometer, categories, onDismiss, onHidden, onMove }: {
   sheet: LogSheetState;
@@ -47,7 +43,7 @@ export function LogSheets({ sheet, visible, vehicleId, odometer, categories, onD
         </Pressable>)}
         <Button textColor={colors.muted} onPress={onDismiss}>Cancel</Button>
       </> : null}
-      {sheet.kind === "detail" ? <LogDetail entry={sheet.entry} category={sheet.category}
+      {sheet.kind === "detail" ? <LogDetail entry={sheet.entry} category={sheet.category} mileage={sheet.mileage}
         onEdit={() => onMove({ kind: "form", category: sheet.category, entry: sheet.entry })}
         onDismiss={onDismiss} setBusy={setBusy} busy={busy} /> : null}
       {sheet.kind === "form" ? <LogEditor category={sheet.category} entry={sheet.entry}
@@ -56,26 +52,29 @@ export function LogSheets({ sheet, visible, vehicleId, odometer, categories, onD
   </AnimatedPaperModal>;
 }
 
-function LogDetail({ entry, category, onEdit, onDismiss, busy, setBusy }: {
+function LogDetail({ entry, category, mileage, onEdit, onDismiss, busy, setBusy }: {
   entry: LogEntry;
   category: LogType;
+  mileage?: number;
   onEdit: () => void;
   onDismiss: () => void;
   busy: boolean;
   setBusy: (value: boolean) => void;
 }) {
   const colors = useGaragePalette();
-  const { removeLog } = useGarage();
+  const { data, removeLog } = useGarage();
+  const currency = data?.currencySymbol;
   const [error, setError] = React.useState("");
   const fuel = entry.fuel;
   const rows = [
     ["Type", category.name],
     ["Date", formatLogDate(entry.date)],
     ["Odometer", entry.odometer === null ? null : `${formatOdometer(entry.odometer)} km`],
-    ["Cost", entry.cost === null ? null : formatLogCost(entry.cost)],
+    ["Cost", entry.cost === null ? null : formatLogCost(entry.cost, currency)],
     ["Litres", fuel ? `${formatOdometer(fuel.litres)} L` : null],
-    ["Price per litre", fuel && entry.cost !== null ? formatLogCost(entry.cost / fuel.litres) : null],
+    ["Price per litre", fuel && entry.cost !== null ? formatLogCost(entry.cost / fuel.litres, currency) : null],
     ["Full tank", fuel ? (fuel.fullTank ? "Yes" : "No") : null],
+    ["Mileage", mileage === undefined ? null : `${mileage.toFixed(1)} km/l`],
     ["Notes", entry.notes || null],
   ] as const;
 
@@ -121,10 +120,7 @@ function LogEditor({ category, entry, vehicleId, odometer, onDismiss, busy, setB
   setBusy: (value: boolean) => void;
 }) {
   const colors = useGaragePalette();
-  const { saveLog } = useGarage();
-  const { width } = useWindowDimensions();
-  const insets = useSafeAreaInsets();
-  const tablet = useTabletLayout();
+  const { data, saveLog } = useGarage();
   const fuel = entry ? entry.fuel !== null : category.fuel;
   const [draft, setDraft] = React.useState<LogDraft>(() => ({
     date: entry?.date ?? todayLogDate(),
@@ -137,9 +133,6 @@ function LogEditor({ category, entry, vehicleId, odometer, onDismiss, busy, setB
   }));
   const [error, setError] = React.useState("");
   const [warning, setWarning] = React.useState<number>();
-  const [calendarOpen, setCalendarOpen] = React.useState(false);
-  const [calendarMonth, setCalendarMonth] = React.useState(0);
-  const [calendarYear, setCalendarYear] = React.useState(() => new Date().getFullYear());
   const submitting = React.useRef(false);
   const inputTheme = { colors: { primary: colors.accent, onSurface: colors.text, onSurfaceVariant: colors.muted, background: colors.panel } };
   const sharedInput = { mode: "outlined" as const, outlineColor: colors.line, theme: inputTheme, editable: !busy };
@@ -148,14 +141,6 @@ function LogEditor({ category, entry, vehicleId, odometer, onDismiss, busy, setB
     setError("");
     if (key === "date" || key === "odometer") setWarning(undefined);
     setDraft(current => ({ ...current, [key]: value }));
-  }
-
-  function openCalendar() {
-    Keyboard.dismiss();
-    const [year, month] = draft.date.split("-").map(Number);
-    setCalendarYear(year);
-    setCalendarMonth(month - 1);
-    setCalendarOpen(true);
   }
 
   async function submit() {
@@ -186,12 +171,7 @@ function LogEditor({ category, entry, vehicleId, odometer, onDismiss, busy, setB
     <Text accessibilityRole="header" style={[garageType.title, { color: colors.text }]}>
       {entry ? "Edit" : "New"} {category.name.toLocaleLowerCase()} log
     </Text>
-    <Pressable accessibilityRole="button" accessibilityLabel={`Date, ${formatLogDate(draft.date)}`}
-      disabled={busy} onPress={openCalendar} style={[styles.row, { borderColor: colors.line }]}>
-      <MaterialCommunityIcons name="calendar-outline" color={colors.muted} size={21} />
-      <Text style={[garageType.label, styles.expand, { color: colors.text }]}>{formatLogDate(draft.date)}</Text>
-      <MaterialCommunityIcons name="chevron-down" color={colors.muted} size={20} />
-    </Pressable>
+    <GarageDateField label="Date" value={draft.date} disabled={busy} onChange={value => change("date", value)} />
     <TextInput {...sharedInput} label={fuel ? "Odometer (km)" : "Odometer (km, optional)"}
       inputMode="decimal" value={draft.odometer} onChangeText={value => change("odometer", value)} maxLength={14} />
     {fuel ? <>
@@ -204,7 +184,7 @@ function LogEditor({ category, entry, vehicleId, odometer, onDismiss, busy, setB
       </View>
     </> : <TextInput {...sharedInput} label="Title" value={draft.title}
       onChangeText={value => change("title", value)} maxLength={120} />}
-    <TextInput {...sharedInput} label="Cost (₹, optional)" inputMode="decimal"
+    <TextInput {...sharedInput} label={`Cost (${data?.currencySymbol ?? defaultCurrencySymbol}, optional)`} inputMode="decimal"
       value={draft.cost} onChangeText={value => change("cost", value)} maxLength={14} />
     <TextInput {...sharedInput} label="Notes" value={draft.notes} multiline
       onChangeText={value => change("notes", value)} maxLength={4000} />
@@ -217,10 +197,6 @@ function LogEditor({ category, entry, vehicleId, odometer, onDismiss, busy, setB
       <Button mode="contained" buttonColor={colors.accent} textColor={colors.onAccent} disabled={busy}
         loading={busy} onPress={submit}>{warning !== undefined ? "Save anyway" : "Save log"}</Button>
     </View>
-    <InlineDatePicker visible={calendarOpen} onDismiss={() => setCalendarOpen(false)} date={draft.date}
-      onDateChange={value => change("date", value)} isMobileLayout={!tablet} width={width} bottom={insets.bottom}
-      calendarMonth={calendarMonth} calendarYear={calendarYear} onMonthChange={setCalendarMonth} onYearChange={setCalendarYear}
-      showSummaryCard />
   </>;
 }
 
