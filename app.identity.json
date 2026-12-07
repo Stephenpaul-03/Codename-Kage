@@ -1,0 +1,7 @@
+{
+  "name": "Kage",
+  "slug": "kage",
+  "scheme": "kage",
+  "androidPackage": "com.stephenpaul.kage",
+  "iosBundleIdentifier": "com.stephenpaul.kage"
+}
