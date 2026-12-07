@@ -1,0 +1,42 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import React from "react";
+import type { VehicleInput } from "./model";
+import { garagePhotos } from "./photos";
+import { createGarageRepository, type GarageData } from "./repository";
+
+const repository = createGarageRepository(AsyncStorage, garagePhotos);
+
+function useGarageState() {
+  const [data, setData] = React.useState<GarageData | null>(null);
+  const [loadFailed, setLoadFailed] = React.useState(false);
+  const load = React.useCallback(async () => {
+    setLoadFailed(false);
+    try { setData(await repository.load()); }
+    catch { setLoadFailed(true); }
+  }, []);
+
+  React.useEffect(() => { void load(); }, [load]);
+  return {
+    data, loadFailed, load,
+    async save(input: VehicleInput, existingId: string | undefined, photoUri: string | null | undefined) {
+      const result = await repository.save(input, existingId, photoUri);
+      setData(result.data);
+      return result.vehicle;
+    },
+    async select(id: string) { setData(await repository.select(id)); },
+    async remove(id: string) { setData(await repository.remove(id)); },
+  };
+}
+
+const GarageContext = React.createContext<ReturnType<typeof useGarageState> | null>(null);
+
+export function GarageProvider({ children }: React.PropsWithChildren) {
+  const state = useGarageState();
+  return <GarageContext.Provider value={state}>{children}</GarageContext.Provider>;
+}
+
+export function useGarage() {
+  const state = React.useContext(GarageContext);
+  if (!state) throw new Error("GarageProvider is missing.");
+  return state;
+}

@@ -1,1 +1,6 @@
-export type RootParamList = { Main: undefined; Settings: undefined; ComponentDemo: undefined };
+export type RootParamList = {
+  Garage: undefined;
+  Vehicle: { id: string };
+  Settings: undefined;
+  ComponentDemo: undefined;
+};
