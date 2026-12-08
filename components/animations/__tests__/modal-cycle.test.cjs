@@ -165,6 +165,26 @@ test("tablet auto-height dialogs get a bounded scroll surface without changing p
   assert.equal(findNode(phone, node => node.type === "ScrollView"), null);
 });
 
+test("full-screen sheets keep their height and safe bottom on phones and tablets", () => {
+  const safeInsets = { top: 24, bottom: 34, left: 12, right: 8 };
+  for (const windowWidth of [390, 800]) {
+    const tree = harness({ windowWidth, safeInsets }).render(true, 844, undefined, { fullScreen: true, sheetOnTablet: true });
+    const panel = flattenStyle(findNode(tree, node => Boolean(node.props?.onLayout)).props.style);
+    assert.equal(panel.height, 844);
+    assert.equal(panel.maxHeight, 844);
+    assert.equal(panel.paddingBottom, 34);
+  }
+});
+
+test("tablet sheets stay bounded and retain the bottom safe area", () => {
+  const safeInsets = { top: 24, bottom: 34, left: 12, right: 8 };
+  const tree = harness({ windowWidth: 800, safeInsets }).render(true, 844, undefined, { sheetOnTablet: true });
+  const panel = flattenStyle(findNode(tree, node => Boolean(node.props?.onLayout)).props.style);
+  assert.equal(panel.maxWidth, 640);
+  assert.equal(panel.maxHeight, 820);
+  assert.equal(panel.paddingBottom, 34);
+});
+
 test("dialog content drops tablet insets while phones and full screens retain them", () => {
   let dimensions = { width: 800, height: 1200 };
   const insets = { top: 24, bottom: 34, left: 12, right: 8 };

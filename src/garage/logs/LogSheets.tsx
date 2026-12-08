@@ -1,11 +1,11 @@
 import React from "react";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
-import { Alert, Keyboard, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { Button, Switch, TextInput } from "react-native-paper";
-import { AnimatedPaperModal } from "@/components/modal/modal";
-import { formatOdometer, garageType, useGaragePalette } from "../appearance";
+import { Keyboard, Pressable, StyleSheet, Text, View } from "react-native";
+import { Button, Switch, TextInput, useTheme } from "react-native-paper";
+import { ConfirmSheet } from "@/components/modal/ConfirmSheet";
+import { SheetModal } from "@/components/modal/SheetModal";
+import { formatLogCost, formatOdometer, garageType, useGaragePalette } from "../appearance";
 import { GarageDateField } from "../GarageDateField";
-import { defaultCurrencySymbol, formatLogCost } from "../preferences";
 import { useGarage } from "../GarageProvider";
 import { logIcons, type LogEntry, type LogType } from "../model";
 import { formatLogDate, logInput, OdometerWarning, todayLogDate, validateLog, type LogDraft } from "./entries";
@@ -28,12 +28,12 @@ export function LogSheets({ sheet, visible, vehicleId, odometer, categories, onD
   const colors = useGaragePalette();
   const [busy, setBusy] = React.useState(false);
 
-  return <AnimatedPaperModal visible={visible} onDismiss={onDismiss} onHidden={onHidden}
-    presentation="sheet" keyboardAware={sheet.kind === "form"} dismissable={!busy}
-    contentContainerStyle={[styles.sheet, { backgroundColor: colors.panel }]}>
-    <ScrollView style={styles.scroll} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
+  const title = sheet.kind === "picker" ? "What are you logging?"
+    : sheet.kind === "detail" ? sheet.entry.title || sheet.category.name
+      : `${sheet.entry ? "Edit" : "New"} ${sheet.category.name.toLocaleLowerCase()} log`;
+  return <SheetModal title={title} visible={visible} onDismiss={onDismiss} onHidden={onHidden}
+    keyboardAware={sheet.kind === "form"} dismissable={!busy}>
       {sheet.kind === "picker" ? <>
-        <Text accessibilityRole="header" style={[garageType.title, { color: colors.text }]}>What are you logging?</Text>
         {categories.map(category => <Pressable accessibilityRole="button" key={category.id}
           onPress={() => onMove({ kind: "form", category })}
           style={({ pressed }) => [styles.row, { borderColor: colors.line, backgroundColor: colors.recessed }, pressed && styles.pressed]}>
@@ -48,8 +48,7 @@ export function LogSheets({ sheet, visible, vehicleId, odometer, categories, onD
         onDismiss={onDismiss} setBusy={setBusy} busy={busy} /> : null}
       {sheet.kind === "form" ? <LogEditor category={sheet.category} entry={sheet.entry}
         vehicleId={vehicleId} odometer={odometer} onDismiss={onDismiss} setBusy={setBusy} busy={busy} /> : null}
-    </ScrollView>
-  </AnimatedPaperModal>;
+  </SheetModal>;
 }
 
 function LogDetail({ entry, category, mileage, onEdit, onDismiss, busy, setBusy }: {
@@ -62,51 +61,49 @@ function LogDetail({ entry, category, mileage, onEdit, onDismiss, busy, setBusy 
   setBusy: (value: boolean) => void;
 }) {
   const colors = useGaragePalette();
-  const { data, removeLog } = useGarage();
-  const currency = data?.currencySymbol;
+  const { removeLog } = useGarage();
+  const [confirmOpen, setConfirmOpen] = React.useState(false);
   const [error, setError] = React.useState("");
   const fuel = entry.fuel;
   const rows = [
     ["Type", category.name],
     ["Date", formatLogDate(entry.date)],
     ["Odometer", entry.odometer === null ? null : `${formatOdometer(entry.odometer)} km`],
-    ["Cost", entry.cost === null ? null : formatLogCost(entry.cost, currency)],
+    ["Cost", entry.cost === null ? null : formatLogCost(entry.cost)],
     ["Litres", fuel ? `${formatOdometer(fuel.litres)} L` : null],
-    ["Price per litre", fuel && entry.cost !== null ? formatLogCost(entry.cost / fuel.litres, currency) : null],
+    ["Price per litre", fuel && entry.cost !== null ? formatLogCost(entry.cost / fuel.litres) : null],
     ["Full tank", fuel ? (fuel.fullTank ? "Yes" : "No") : null],
     ["Mileage", mileage === undefined ? null : `${mileage.toFixed(1)} km/l`],
     ["Notes", entry.notes || null],
   ] as const;
 
-  function confirmDelete() {
-    Alert.alert("Delete log?", "This entry will be removed from this bike’s timeline.", [
-      { text: "Cancel", style: "cancel" },
-      { text: "Delete log", style: "destructive", onPress: async () => {
-        setError("");
-        setBusy(true);
-        try {
-          await removeLog(entry.vehicleId, entry.id);
-          onDismiss();
-        } catch {
-          setError("Couldn’t delete this log. Try again.");
-        } finally {
-          setBusy(false);
-        }
-      } },
-    ]);
+  async function deleteLog() {
+    if (busy) return;
+    setError("");
+    setBusy(true);
+    try {
+      await removeLog(entry.vehicleId, entry.id);
+      onDismiss();
+    } catch {
+      setError("Couldn’t delete this log. Try again.");
+    } finally {
+      setConfirmOpen(false);
+      setBusy(false);
+    }
   }
 
   return <>
-    <Text accessibilityRole="header" style={[garageType.title, { color: colors.text }]}>{entry.title || category.name}</Text>
     {rows.filter(([, value]) => value !== null).map(([label, value]) => <View key={label} style={[styles.detail, { borderColor: colors.line }]}>
       <Text style={[garageType.label, { color: colors.muted }]}>{label}</Text>
       <Text selectable style={[garageType.body, { color: colors.text }]}>{value}</Text>
     </View>)}
     {error ? <Text accessibilityRole="alert" style={[garageType.body, { color: colors.text }]}>{error}</Text> : null}
     <View style={styles.actions}>
-      <Button onPress={confirmDelete} loading={busy} disabled={busy} textColor={colors.muted}>Delete log</Button>
+      <Button onPress={() => setConfirmOpen(true)} loading={busy} disabled={busy} textColor={colors.muted}>Delete log</Button>
       <Button onPress={onEdit} disabled={busy} mode="contained" buttonColor={colors.accent} textColor={colors.onAccent}>Edit log</Button>
     </View>
+    <ConfirmSheet visible={confirmOpen} title="Delete log?" message="This entry will be removed from this bike’s timeline."
+      confirmLabel="Delete log" busy={busy} onDismiss={() => setConfirmOpen(false)} onConfirm={deleteLog} />
   </>;
 }
 
@@ -120,7 +117,8 @@ function LogEditor({ category, entry, vehicleId, odometer, onDismiss, busy, setB
   setBusy: (value: boolean) => void;
 }) {
   const colors = useGaragePalette();
-  const { data, saveLog } = useGarage();
+  const { saveLog } = useGarage();
+  const theme = useTheme();
   const fuel = entry ? entry.fuel !== null : category.fuel;
   const [draft, setDraft] = React.useState<LogDraft>(() => ({
     date: entry?.date ?? todayLogDate(),
@@ -134,7 +132,7 @@ function LogEditor({ category, entry, vehicleId, odometer, onDismiss, busy, setB
   const [error, setError] = React.useState("");
   const [warning, setWarning] = React.useState<number>();
   const submitting = React.useRef(false);
-  const inputTheme = { colors: { primary: colors.accent, onSurface: colors.text, onSurfaceVariant: colors.muted, background: colors.panel } };
+  const inputTheme = { colors: { primary: colors.accent, onSurface: colors.text, onSurfaceVariant: colors.muted, background: theme.colors.background } };
   const sharedInput = { mode: "outlined" as const, outlineColor: colors.line, theme: inputTheme, editable: !busy };
 
   function change<K extends keyof LogDraft>(key: K, value: LogDraft[K]) {
@@ -168,9 +166,6 @@ function LogEditor({ category, entry, vehicleId, odometer, onDismiss, busy, setB
   }
 
   return <>
-    <Text accessibilityRole="header" style={[garageType.title, { color: colors.text }]}>
-      {entry ? "Edit" : "New"} {category.name.toLocaleLowerCase()} log
-    </Text>
     <GarageDateField label="Date" value={draft.date} disabled={busy} onChange={value => change("date", value)} />
     <TextInput {...sharedInput} label={fuel ? "Odometer (km)" : "Odometer (km, optional)"}
       inputMode="decimal" value={draft.odometer} onChangeText={value => change("odometer", value)} maxLength={14} />
@@ -184,7 +179,7 @@ function LogEditor({ category, entry, vehicleId, odometer, onDismiss, busy, setB
       </View>
     </> : <TextInput {...sharedInput} label="Title" value={draft.title}
       onChangeText={value => change("title", value)} maxLength={120} />}
-    <TextInput {...sharedInput} label={`Cost (${data?.currencySymbol ?? defaultCurrencySymbol}, optional)`} inputMode="decimal"
+    <TextInput {...sharedInput} label="Cost (optional)" inputMode="decimal"
       value={draft.cost} onChangeText={value => change("cost", value)} maxLength={14} />
     <TextInput {...sharedInput} label="Notes" value={draft.notes} multiline
       onChangeText={value => change("notes", value)} maxLength={4000} />
@@ -201,9 +196,6 @@ function LogEditor({ category, entry, vehicleId, odometer, onDismiss, busy, setB
 }
 
 const styles = StyleSheet.create({
-  sheet: { maxHeight: "92%", borderTopLeftRadius: 14, borderTopRightRadius: 14, overflow: "hidden" },
-  scroll: { flexShrink: 1 },
-  content: { padding: 22, gap: 12 },
   row: { minHeight: 48, borderWidth: 1, borderRadius: 8, paddingHorizontal: 12, flexDirection: "row", alignItems: "center", gap: 10 },
   expand: { flex: 1 },
   pressed: { opacity: 0.75 },

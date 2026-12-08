@@ -1,10 +1,10 @@
 // components/shared/InlineDatePicker.tsx
 
 import React from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text } from "react-native";
 import { Calendar } from "react-native-calendars";
 import { useTheme, type MD3Theme } from "react-native-paper";
-import { AnimatedPaperModal } from "../modal/modal";
+import { SheetModal } from "../modal/SheetModal";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -38,9 +38,6 @@ interface InlineDatePickerProps {
   onDismiss: () => void;
   date: string;
   onDateChange: (iso: string) => void;
-  isMobileLayout: boolean;
-  width: number;
-  bottom: number;
   calendarMonth: number;
   calendarYear: number;
   onMonthChange: (m: number) => void;
@@ -147,9 +144,6 @@ export function InlineDatePicker({
   onDismiss,
   date,
   onDateChange,
-  isMobileLayout,
-  width,
-  bottom: safeBottom,
   calendarMonth,
   calendarYear,
   onMonthChange,
@@ -177,37 +171,7 @@ export function InlineDatePicker({
   }
 
   return (
-    <AnimatedPaperModal
-      scrollable
-      visible={visible}
-      onDismiss={onDismiss}
-      presentation={isMobileLayout ? "sheet" : "modal"}
-      zIndex={1950}
-      contentContainerStyle={
-        isMobileLayout
-          ? [
-              styles.sheetContainer,
-              { backgroundColor: theme.colors.background },
-            ]
-          : [
-              styles.modalContainer,
-              {
-                width: Math.min(420, width - 64),
-                backgroundColor: theme.colors.background,
-              },
-            ]
-      }
-    >
-      {/* Sheet handle — only shown in sheet (mobile) presentation */}
-      {isMobileLayout && (
-        <View
-          style={[
-            styles.handle,
-            { backgroundColor: theme.colors.outlineVariant },
-          ]}
-        />
-      )}
-
+    <SheetModal visible={visible} onDismiss={onDismiss} title="Choose date" zIndex={1950}>
       {showSummaryCard && (
         <SummaryCard
           today={today}
@@ -234,29 +198,6 @@ export function InlineDatePicker({
           onYearChange(month.year);
         }}
       />
-    </AnimatedPaperModal>
+    </SheetModal>
   );
 }
-
-// ─── Styles ───────────────────────────────────────────────────────────────────
-
-const styles = StyleSheet.create({
-  sheetContainer: {
-    borderTopLeftRadius: 40,
-    borderTopRightRadius: 40,
-    overflow: "hidden",
-  },
-  modalContainer: {
-    borderRadius: 16,
-    overflow: "hidden",
-    alignSelf: "center",
-  },
-  handle: {
-    width: 36,
-    height: 4,
-    borderRadius: 2,
-    alignSelf: "center",
-    marginTop: 10,
-    marginBottom: 6,
-  },
-});

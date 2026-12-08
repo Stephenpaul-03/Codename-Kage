@@ -1,6 +1,6 @@
 # Kage
 
-An Expo app for Android and iOS with React Native Paper, adaptive layouts, and a shared component gallery.
+An Expo app for Android and iOS with React Native Paper and adaptive layouts.
 
 ## Run Kage
 
@@ -15,15 +15,13 @@ On macOS, run `npm run ios` for iOS. Use an Expo development build.
 
 ## Garage
 
-Add a bike with a name, model, year, registration, starting odometer and an optional photo. Tap a bike to open its timeline. Open Overview and select Info to manage the bike. Kage opens to the Garage on first launch and resumes the last selected bike when you reopen it.
+Add a bike with a name, model, year, registration, starting odometer and an optional photo. Tap a bike to open its timeline. Open Overview and select Info to manage the bike. Kage opens to the Garage every time you launch it.
 
 Add fuel, service, repair, expense, insurance or PUC, note, and milestone logs. The timeline groups entries by month and supports search and category filters. Fuel logs record litres and whether you filled the tank.
 
-Switch the Garage to **3D** for a full-screen bike view with previous and next controls. Select **360° photos** to import 6–120 ordered images from your device. Give the photos numbered filenames in rotation order before importing. Kage saves the sequence offline and uses an original generic 3D bike when no sequence is available.
+Open Overview from the timeline or swipe in from the left edge. Insights shows mileage, spending, and distance. Docs tracks names and optional expiry dates, with highlights for documents that are expired or due within 30 days. Create and edit log types in Settings. Costs and spending totals display as plain numbers.
 
-Open Overview from the timeline or swipe in from the left edge. Insights shows mileage, spending, and distance. Docs tracks names and optional expiry dates, with highlights for documents that are expired or due within 30 days. Log types and the displayed currency are configurable in Settings.
-
-Vehicle data, documents, logs, and photos are stored locally. Open Settings, then Demo under Others, to try the shared controls, dialogs, navigation and feedback components.
+Vehicle data, documents, logs, and photos are stored locally.
 
 ## App identity
 
@@ -43,7 +41,6 @@ Run the configure command **before the first native build**. If generated native
 | --- | --- |
 | `app.identity.json` | App name, scheme, and native package IDs |
 | `src/garage/` | Garage, vehicle timelines, log sheets, local persistence and photo storage |
-| `src/screens/` | Component gallery |
 | `src/settings/` | General app settings, with adaptive presentation |
 | `navigation/` | Native stack and shared pager geometry |
 | `components/` | Product-independent UI, navigation controls, modals, alerts, search, editing, dates, cards, and motion |
