@@ -10,7 +10,6 @@ import { Button, PaperProvider, Text } from "react-native-paper";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import "react-native-reanimated";
 import { ToastProvider } from "@/components/toast/ToastProvider";
-import { TabBarProvider } from "@/components/tabbar/TabBarContext";
 import { AppThemeProvider, useAppTheme } from "@/hooks/use-app-theme";
 import { ThemeModeProvider, useThemeMode } from "@/hooks/use-theme-mode";
 import { InterfacePreferencesProvider, useInterfacePreferences } from "@/hooks/use-interface-preferences";
@@ -34,15 +33,10 @@ function AppContent() {
   React.useEffect(() => {
     if (Platform.OS === "android") void NavigationBar.setButtonStyleAsync(theme.dark ? "light" : "dark").catch(() => {});
   }, [theme.dark]);
-  const selectedId = data?.selectedVehicleId;
-  const initialState = selectedId ? {
-    index: 1,
-    routes: [{ name: "Garage" }, { name: "Vehicle", params: { id: selectedId } }],
-  } : undefined;
   return <GestureHandlerRootView style={{ flex: 1, backgroundColor: theme.colors.background }}>
     <SafeAreaProvider><KeyboardProvider><PaperProvider theme={theme}>
-      {ready && data ? <NavigationContainer theme={getNavigationTheme(theme)} initialState={initialState}>
-        <ToastProvider><TabBarProvider><AppNavigator /></TabBarProvider></ToastProvider>
+      {ready && data ? <NavigationContainer theme={getNavigationTheme(theme)}>
+        <ToastProvider><AppNavigator /></ToastProvider>
       </NavigationContainer> : <View style={styles.center}>
         {loadFailed ? <>
           <Text accessibilityRole="alert">Couldn’t load your Garage.</Text>

@@ -33,3 +33,9 @@ export const garageType = StyleSheet.create({
 export function formatOdometer(km: number) {
   return new Intl.NumberFormat("en-IN", { maximumFractionDigits: 2 }).format(km);
 }
+
+const costFormat = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 2 });
+
+export function formatLogCost(amount: number) {
+  return costFormat.format(amount);
+}

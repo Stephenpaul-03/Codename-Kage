@@ -1,8 +1,8 @@
 import React from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
-import { Button, TextInput } from "react-native-paper";
+import { StyleSheet, Text, View } from "react-native";
+import { Button, IconButton, TextInput, useTheme } from "react-native-paper";
 import * as ImagePicker from "expo-image-picker";
-import { AnimatedPaperModal } from "@/components/modal/modal";
+import { SheetModal } from "@/components/modal/SheetModal";
 import { useGaragePalette, garageType } from "./appearance";
 import { useGarage } from "./GarageProvider";
 import type { Vehicle } from "./model";
@@ -18,6 +18,8 @@ export function VehicleEditor({ vehicle, visible, onDismiss, onHidden, onSaved }
 }) {
   const { save } = useGarage();
   const colors = useGaragePalette();
+  const theme = useTheme();
+  const [photoActions, setPhotoActions] = React.useState(false);
   const [name, setName] = React.useState(vehicle?.name ?? "");
   const [model, setModel] = React.useState(vehicle?.model ?? "");
   const [year, setYear] = React.useState(vehicle?.year?.toString() ?? "");
@@ -29,7 +31,7 @@ export function VehicleEditor({ vehicle, visible, onDismiss, onHidden, onSaved }
   const inFlight = React.useRef(false);
   const preview = photo === undefined ? vehiclePhotoUri(vehicle?.photoName ?? null) : photo;
   const outlineColor = colors.line;
-  const inputTheme = { colors: { primary: colors.accent, onSurface: colors.text, onSurfaceVariant: colors.muted, background: colors.panel } };
+  const inputTheme = { colors: { primary: colors.accent, onSurface: colors.text, onSurfaceVariant: colors.muted, background: theme.colors.background } };
 
   async function choosePhoto() {
     if (inFlight.current) return;
@@ -73,17 +75,15 @@ export function VehicleEditor({ vehicle, visible, onDismiss, onHidden, onSaved }
     onSaved(saved);
   }
 
-  return <AnimatedPaperModal visible={visible} onDismiss={onDismiss} onHidden={onHidden}
-    presentation="sheet" dismissable={!busy} keyboardAware
-    contentContainerStyle={[styles.sheet, { backgroundColor: colors.panel }]}>
-    <ScrollView style={styles.scroll} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.form}>
-      <Text accessibilityRole="header" style={[garageType.title, { color: colors.text }]}>{vehicle ? "Edit bike" : "Add bike"}</Text>
-      <VehiclePhoto uri={preview} label="Bike photo preview" />
-      <View style={styles.actions}>
-        <Button textColor={colors.accent} icon="image-outline" disabled={!!busy} loading={busy === "photo"}
-          onPress={choosePhoto}>{preview ? "Change photo" : "Choose photo"}</Button>
-        {preview ? <Button textColor={colors.muted} disabled={!!busy} onPress={() => setPhoto(null)}>Remove photo</Button> : null}
-      </View>
+  return <>
+    <SheetModal visible={visible} title={vehicle ? "Edit bike" : "Add bike"} onDismiss={onDismiss} onHidden={onHidden}
+      dismissable={!busy} keyboardAware fullScreen={!vehicle}>
+      <VehiclePhoto uri={preview} label="Bike photo preview"
+        placeholderAction={<Button mode="contained" buttonColor={colors.accent} textColor={colors.onAccent}
+          icon="image-outline" disabled={!!busy} loading={busy === "photo"} onPress={choosePhoto}>Choose photo</Button>}
+        imageAction={<IconButton mode="contained" icon="pencil-outline" accessibilityLabel="Edit bike photo"
+          style={styles.photoEdit} containerColor={colors.accent} iconColor={colors.onAccent}
+          disabled={!!busy} loading={busy === "photo"} onPress={() => setPhotoActions(true)} />} />
       <TextInput label="Bike name" value={name} onChangeText={setName} mode="outlined" outlineColor={outlineColor}
         theme={inputTheme} editable={!busy} maxLength={80} />
       <TextInput label="Model" value={model} onChangeText={setModel} mode="outlined" outlineColor={outlineColor}
@@ -96,17 +96,22 @@ export function VehicleEditor({ vehicle, visible, onDismiss, onHidden, onSaved }
         theme={inputTheme} editable={!busy} inputMode="decimal" maxLength={12} />
       {error ? <Text accessibilityRole="alert" style={[garageType.body, { color: colors.text }]}>{error}</Text> : null}
       <View style={styles.actions}>
-        <Button textColor={colors.muted} disabled={!!busy} onPress={onDismiss}>Cancel</Button>
         <Button mode="contained" buttonColor={colors.accent} textColor={colors.onAccent} disabled={!!busy}
           loading={busy === "save"} onPress={submit}>Save bike</Button>
+        <Button mode="outlined" textColor={colors.muted} disabled={!!busy} onPress={onDismiss}>Cancel</Button>
       </View>
-    </ScrollView>
-  </AnimatedPaperModal>;
+    </SheetModal>
+    <SheetModal visible={photoActions} title="Bike photo" zIndex={2200} onDismiss={() => setPhotoActions(false)}>
+      <Button mode="contained" buttonColor={colors.accent} textColor={colors.onAccent} onPress={() => {
+        setPhotoActions(false);
+        void choosePhoto();
+      }}>Choose new photo</Button>
+      <Button mode="outlined" onPress={() => { setPhoto(null); setPhotoActions(false); }}>Remove photo</Button>
+    </SheetModal>
+  </>;
 }
 
 const styles = StyleSheet.create({
-  sheet: { maxHeight: "92%", borderTopLeftRadius: 14, borderTopRightRadius: 14, overflow: "hidden" },
-  scroll: { flexShrink: 1 },
-  form: { padding: 22, gap: 12 },
-  actions: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 6 },
+  photoEdit: { position: "absolute", right: 8, bottom: 8 },
+  actions: { gap: 10 },
 });

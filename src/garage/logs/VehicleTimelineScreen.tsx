@@ -5,14 +5,14 @@ import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { BackHandler, Keyboard, Pressable, ScrollView, SectionList, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import ReanimatedDrawerLayout, { DrawerKeyboardDismissMode, DrawerLockMode, type DrawerLayoutMethods } from "react-native-gesture-handler/ReanimatedDrawerLayout";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { AppBar, AppBarAction } from "@/components/layout/AppBar";
 import { UniversalSearchBar } from "@/components/UniversalSearchBar";
 import type { RootParamList } from "@/navigation/types";
-import { formatOdometer, garageType, useGaragePalette } from "../appearance";
+import { formatLogCost, formatOdometer, garageType, useGaragePalette } from "../appearance";
 import { useGarage } from "../GarageProvider";
 import { logIcons, type LogEntry } from "../model";
 import { formatLogDate, timelineSections, todayLogDate, typeForLog } from "./entries";
 import { LogSheets, type LogSheetState } from "./LogSheets";
-import { formatLogCost } from "../preferences";
 import { vehicleInsights } from "../overview/metrics";
 import { VehicleOverview } from "../overview/VehicleOverview";
 
@@ -34,7 +34,6 @@ export function VehicleTimelineScreen({ navigation, route }: NativeStackScreenPr
   const vehicle = data?.vehicles.find(bike => bike.id === id);
   const entries = React.useMemo(() => data?.logs.filter(entry => entry.vehicleId === id) ?? [], [data?.logs, id]);
   const types = data?.logTypes;
-  const currency = data?.currencySymbol;
   const today = todayLogDate();
   const insights = React.useMemo(() => vehicle && vehicleInsights(vehicle, entries, today), [vehicle, entries, today]);
   const hasRetired = entries.some(entry => typeForLog(types ?? [], entry.typeId).id === "other");
@@ -58,12 +57,9 @@ export function VehicleTimelineScreen({ navigation, route }: NativeStackScreenPr
     setClosing(false);
   }
 
-  if (!vehicle || !insights) return <SafeAreaView style={[styles.screen, { backgroundColor: colors.background }]}>
+  if (!vehicle || !insights) return <SafeAreaView edges={["top", "bottom"]} style={[styles.screen, { backgroundColor: colors.background }]}>
+    <AppBar title="Timeline" onBack={() => navigation.popTo("Garage")} />
     <View style={styles.content}>
-      <Pressable accessibilityRole="button" onPress={() => navigation.popTo("Garage")} style={styles.back}>
-        <MaterialCommunityIcons name="arrow-left" size={22} color={colors.text} />
-        <Text style={[garageType.label, { color: colors.text }]}>Garage</Text>
-      </Pressable>
       <Text style={[garageType.body, { color: colors.muted }]}>This bike is no longer in the Garage.</Text>
     </View>
   </SafeAreaView>;
@@ -76,7 +72,7 @@ export function VehicleTimelineScreen({ navigation, route }: NativeStackScreenPr
     setSheet({ kind: "detail", entry, category: typeForLog(types ?? [], entry.typeId), mileage: insights?.mileageById.get(entry.id) });
   }
 
-  return <SafeAreaView style={[styles.screen, { backgroundColor: colors.background }]}>
+  return <SafeAreaView edges={["top", "bottom"]} style={[styles.screen, { backgroundColor: colors.background }]}>
     <ReanimatedDrawerLayout ref={drawer} drawerWidth={Math.min(372, width - 44)}
       drawerLockMode={sheet ? DrawerLockMode.LOCKED_CLOSED : DrawerLockMode.UNLOCKED}
       edgeWidth={24} keyboardDismissMode={DrawerKeyboardDismissMode.ON_DRAG}
@@ -87,21 +83,13 @@ export function VehicleTimelineScreen({ navigation, route }: NativeStackScreenPr
           onManage={() => { drawer.current?.closeDrawer(); navigation.navigate("VehicleDetails", { id }); }}
           onSwitch={() => navigation.popTo("Garage")} />
       )}>
-      <View style={styles.layout}>
-        <View style={[styles.topBar, { borderColor: colors.line }]}>
-          <Pressable accessibilityRole="button" onPress={() => navigation.popTo("Garage")} style={styles.back}>
-            <MaterialCommunityIcons name="arrow-left" size={22} color={colors.text} />
-            <Text style={[garageType.label, { color: colors.text }]}>Garage</Text>
-          </Pressable>
-          <Pressable accessibilityRole="button" onPress={() => { Keyboard.dismiss(); drawer.current?.openDrawer(); }} style={styles.back}>
-            <MaterialCommunityIcons name="menu" size={20} color={colors.text} />
-            <Text style={[garageType.label, { color: colors.text }]}>Overview</Text>
-          </Pressable>
-        </View>
+      <AppBar title={vehicle.name} onBack={() => navigation.popTo("Garage")} actions={
+        <AppBarAction icon="menu" label="Open overview" onPress={() => { Keyboard.dismiss(); drawer.current?.openDrawer(); }} />
+      } />
+      <SafeAreaView edges={["left", "right"]} style={styles.layout}>
         <SectionList sections={sections} keyExtractor={entry => entry.id} stickySectionHeadersEnabled
           contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
           ListHeaderComponent={<View style={styles.header}>
-            <Text accessibilityRole="header" style={[garageType.heading, { color: colors.text }]}>{vehicle.name}</Text>
             <View style={[styles.meter, { borderColor: colors.line, backgroundColor: colors.panel }]}>
               <MaterialCommunityIcons name="speedometer" size={25} color={colors.accent} />
               <View style={styles.expand}>
@@ -147,7 +135,7 @@ export function VehicleTimelineScreen({ navigation, route }: NativeStackScreenPr
                   <Text style={[garageType.label, { color: colors.text }]}>{title}</Text>
                   <Text style={[garageType.body, { color: colors.muted }]}>{detail}</Text>
                 </View>
-                {item.cost !== null ? <Text style={[garageType.label, styles.cost, { color: colors.text }]}>{formatLogCost(item.cost, currency)}</Text> : null}
+                {item.cost !== null ? <Text style={[garageType.label, styles.cost, { color: colors.text }]}>{formatLogCost(item.cost)}</Text> : null}
               </Pressable>
             </View>;
           }}
@@ -159,7 +147,7 @@ export function VehicleTimelineScreen({ navigation, route }: NativeStackScreenPr
         </Pressable>
         {sheet ? <LogSheets sheet={sheet} visible={!closing} vehicleId={id} odometer={reading} categories={types ?? []}
           onDismiss={() => transitionSheet(null)} onHidden={finishTransition} onMove={transitionSheet} /> : null}
-      </View>
+      </SafeAreaView>
     </ReanimatedDrawerLayout>
   </SafeAreaView>;
 }
@@ -168,7 +156,6 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   layout: { flex: 1, width: "100%", maxWidth: 740, alignSelf: "center" },
   content: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 90 },
-  topBar: { marginHorizontal: 20, borderBottomWidth: 1, flexDirection: "row", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap" },
   header: { gap: 12, paddingBottom: 10 },
   back: { minHeight: 48, alignSelf: "flex-start", flexDirection: "row", alignItems: "center", gap: 6 },
   meter: { minHeight: 80, padding: 14, borderRadius: 8, borderWidth: 1, flexDirection: "row", alignItems: "center", gap: 12 },

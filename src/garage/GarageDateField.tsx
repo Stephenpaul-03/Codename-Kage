@@ -1,9 +1,7 @@
 import React from "react";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
-import { Keyboard, Pressable, StyleSheet, Text, useWindowDimensions } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Keyboard, Pressable, StyleSheet, Text } from "react-native";
 import { InlineDatePicker } from "@/components/datepicker/DatePickerModal";
-import { useTabletLayout } from "@/hooks/use-tablet-layout";
 import { garageType, useGaragePalette } from "./appearance";
 import { formatLogDate, todayLogDate } from "./logs/entries";
 
@@ -14,9 +12,6 @@ export function GarageDateField({ label, value, onChange, disabled }: {
   disabled: boolean;
 }) {
   const colors = useGaragePalette();
-  const { width } = useWindowDimensions();
-  const { bottom } = useSafeAreaInsets();
-  const tablet = useTabletLayout();
   const [open, setOpen] = React.useState(false);
   const [calendar, setCalendar] = React.useState(() => {
     const [year, month] = (value ?? todayLogDate()).split("-").map(Number);
@@ -37,7 +32,7 @@ export function GarageDateField({ label, value, onChange, disabled }: {
       <MaterialCommunityIcons name="chevron-down" color={colors.muted} size={20} />
     </Pressable>
     <InlineDatePicker visible={open} onDismiss={() => setOpen(false)} date={value ?? ""} onDateChange={onChange}
-      isMobileLayout={!tablet} width={width} bottom={bottom} calendarMonth={calendar.month} calendarYear={calendar.year}
+      calendarMonth={calendar.month} calendarYear={calendar.year}
       onMonthChange={month => setCalendar(current => ({ ...current, month }))}
       onYearChange={year => setCalendar(current => ({ ...current, year }))} showSummaryCard />
   </>;

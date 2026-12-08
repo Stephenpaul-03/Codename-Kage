@@ -30,7 +30,7 @@ function fixture() {
   };
   return {
     files,
-    restart: spins => createGarageRepository(storage, photos, spins),
+    restart: () => createGarageRepository(storage, photos),
     failWrites: value => { fail = value; },
     setRaw: value => { saved = value; },
   };
@@ -180,7 +180,6 @@ test('timeline groups by descending month and combines category with case-insens
 });
 
 const { documentsByExpiry, expiryDays, vehicleInsights } = load('src/garage/overview/metrics.ts');
-const { formatLogCost } = load('src/garage/preferences.ts');
 
 test('mileage includes partial fills between full tanks and spending stays scoped to one bike', async () => {
   const { restart } = fixture();
@@ -229,19 +228,22 @@ test('documents sort by expiry, use calendar days, and can only be changed on th
   assert.ok((await repo.load()).documents.some(doc => doc.id === insurance.id && doc.name === 'Renewed insurance'));
 });
 
-test('legacy garages default to rupees and display preferences do not change saved amounts', async () => {
+test('old garages retain costs and bike photos after currency and 3D are removed', async () => {
   const { restart, setRaw } = fixture();
   const repo = restart();
-  const { vehicle } = await repo.save(ronin, undefined, null);
-  const stored = await repo.saveLog(vehicle.id, 'expense', { ...service, cost: 1250.5 });
-  delete stored.currencySymbol;
-  setRaw(JSON.stringify(stored));
-  assert.equal((await restart().load()).currencySymbol, '₹');
-  await repo.setCurrencySymbol(' USD ');
-  const data = await restart().load();
-  assert.equal(data.currencySymbol, 'USD');
-  assert.equal(data.logs[0].cost, 1250.5);
-  assert.equal(formatLogCost(data.logs[0].cost, data.currencySymbol), 'USD 1,250.5');
+  const { vehicle } = await repo.save(ronin, undefined, 'file:///cache/ronin.jpg');
+  const data = await repo.saveLog(vehicle.id, 'expense', { ...service, cost: 1250.5 });
+  setRaw(JSON.stringify({
+    ...data, garageView: '3d', currencySymbol: 'USD',
+    vehicles: [{ ...vehicle, spin: { id: 'legacy-spin', frameCount: 12 } }],
+  }));
+  const restored = await restart().load();
+  assert.equal(restored.logs[0].cost, 1250.5);
+  assert.equal(restored.vehicles[0].photoName, vehicle.photoName);
+  assert.equal(restored.selectedVehicleId, vehicle.id);
+  assert.equal(restored.garageView, undefined);
+  assert.equal(restored.currencySymbol, undefined);
+  assert.equal(restored.vehicles[0].spin, undefined);
 });
 
 test('custom categories can change their setup while retired entries remain visible under Other', async () => {
@@ -260,83 +262,4 @@ test('custom categories can change their setup while retired entries remain visi
   assert.equal(retired.logs[1].fuel, null);
   assert.equal(timelineSections(retired.logs, retired.logTypes, 'other', 'other').flatMap(section => section.data).length, 2);
   await assert.rejects(repo.saveLog(vehicle.id, type.id, fill), /no longer available/);
-});
-
-const { orderSpinSources, validateSpinSources } = load('src/garage/spin/model.ts');
-const { buildMotorcycleMesh, motorcycleVertexStride } = load('src/garage/spin/motorcycleMesh.ts');
-
-const spinPhotos = [2, 10, 1, 5, 3, 4].map(number => ({
-  uri: `file:///photos/${number}.png`, fileName: `angle-${number}.png`, width: 1000, height: 800,
-}));
-
-test('numbered views sort numerically and incomplete names keep picker order', () => {
-  assert.deepEqual(orderSpinSources(spinPhotos).map(photo => photo.fileName), [
-    'angle-1.png', 'angle-2.png', 'angle-3.png', 'angle-4.png', 'angle-5.png', 'angle-10.png',
-  ]);
-  const unnamed = [{ ...spinPhotos[0], fileName: null }, ...spinPhotos.slice(1)];
-  assert.deepEqual(orderSpinSources(unnamed), unnamed);
-  assert.throws(() => validateSpinSources(spinPhotos.slice(0, 5)), /between 6 and 120/);
-  assert.throws(() => validateSpinSources([...spinPhotos, spinPhotos[0]]), /different photos/);
-});
-
-test('the 3D preference and per-bike spin survive a restart and ordinary vehicle edits', async () => {
-  const { restart } = fixture();
-  const copied = [];
-  const removed = [];
-  const spins = {
-    async copy(photos) {
-      copied.push(photos.map(photo => photo.fileName));
-      return { id: `spin-${copied.length}`, frameCount: photos.length };
-    },
-    remove(spin) { removed.push(spin.id); },
-  };
-  const repo = restart(spins);
-  const { vehicle } = await repo.save(ronin, undefined, null);
-  const { vehicle: other } = await repo.save(splendor, undefined, null);
-  assert.equal((await repo.load()).garageView, '2d');
-  await repo.setGarageView('3d');
-  await repo.setSpin(vehicle.id, spinPhotos);
-  await repo.save({ ...ronin, name: 'New name' }, vehicle.id, undefined);
-  const stored = await restart(spins).load();
-  assert.equal(stored.garageView, '3d');
-  assert.deepEqual(stored.vehicles[0].spin, { id: 'spin-1', frameCount: 6 });
-  assert.equal(stored.vehicles[1].id, other.id);
-  assert.equal(stored.vehicles[1].spin, undefined);
-  assert.equal(copied[0][5], 'angle-10.png');
-  await repo.remove(vehicle.id);
-  assert.deepEqual(removed, ['spin-1']);
-});
-
-test('failed 360° replacements keep the current sequence and clean up the uncommitted copy', async () => {
-  const { restart, failWrites } = fixture();
-  let count = 0;
-  const removed = [];
-  const spins = {
-    async copy(photos) { return { id: `spin-${++count}`, frameCount: photos.length }; },
-    remove(spin) { removed.push(spin.id); },
-  };
-  const repo = restart(spins);
-  const { vehicle } = await repo.save(ronin, undefined, null);
-  await repo.setSpin(vehicle.id, spinPhotos);
-  failWrites(true);
-  await assert.rejects(repo.setSpin(vehicle.id, spinPhotos), /Write failed/);
-  assert.equal((await repo.load()).vehicles[0].spin.id, 'spin-1');
-  assert.deepEqual(removed, ['spin-2']);
-  failWrites(false);
-  await repo.setSpin(vehicle.id, null);
-  assert.equal((await repo.load()).vehicles[0].spin, null);
-  assert.deepEqual(removed, ['spin-2', 'spin-1']);
-});
-
-test('the fallback motorcycle is a finite triangle mesh with depth and normalized normals', () => {
-  const mesh = buildMotorcycleMesh();
-  assert.ok(mesh.length > 1000 && mesh.length % (motorcycleVertexStride * 3) === 0);
-  let depth = 0;
-  for (let offset = 0; offset < mesh.length; offset += motorcycleVertexStride) {
-    assert.ok(mesh.subarray(offset, offset + motorcycleVertexStride).every(Number.isFinite));
-    const length = Math.hypot(mesh[offset + 3], mesh[offset + 4], mesh[offset + 5]);
-    assert.ok(Math.abs(1 - length) < 1e-6);
-    depth = Math.max(depth, Math.abs(mesh[offset + 2]));
-  }
-  assert.ok(depth > 0.5);
 });

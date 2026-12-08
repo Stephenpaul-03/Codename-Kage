@@ -39,6 +39,8 @@ type Props = {
   onShown?: () => void;
   children: ReactNode;
   presentation?: Presentation;
+  fullScreen?: boolean;
+  sheetOnTablet?: boolean;
   style?: StyleProp<ViewStyle>;
   contentContainerStyle?: StyleProp<ViewStyle>;
   contentWrapperStyle?: StyleProp<ViewStyle>;
@@ -59,7 +61,9 @@ export function AnimatedPaperModal(props: Props) {
   const theme = useTheme();
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
-  const tablet = useTabletLayout();
+  const tabletDevice = useTabletLayout();
+  const tablet = tabletDevice && !props.fullScreen;
+  const tabletSheet = tablet && props.sheetOnTablet;
   if (inline) {
     return props.visible ? (
       <InlineSettingsModalContext.Provider value={false}>
@@ -69,19 +73,20 @@ export function AnimatedPaperModal(props: Props) {
   }
   return <SettingsDetailContext.Provider value={false}>
     <AnimatedPaperModalPresentation {...props}
-      contentWrapperStyle={[props.contentWrapperStyle, tablet && { flexShrink: 1, minHeight: 0 }]}
-      presentation={tablet ? "modal" : props.presentation}
-      style={[props.style, tablet && {
+      contentWrapperStyle={[props.contentWrapperStyle, tablet && { flexShrink: 1, minHeight: 0 }, props.fullScreen && { flex: 1 }]}
+      presentation={tablet && !tabletSheet ? "modal" : props.presentation}
+      style={[props.style, tablet && !tabletSheet && {
         justifyContent: "center", padding: 24,
         marginTop: insets.top, marginBottom: insets.bottom,
         marginLeft: insets.left, marginRight: insets.right,
-      }]}
+      }, tabletSheet && { marginLeft: insets.left, marginRight: insets.right }]}
       contentContainerStyle={[
         props.contentContainerStyle,
         tablet && { width: "100%", maxWidth: Math.min(width - insets.left - insets.right - 48, Number(StyleSheet.flatten(props.contentContainerStyle)?.maxWidth) || 640), alignSelf: "center", borderRadius: 28,
           backgroundColor: StyleSheet.flatten(props.contentContainerStyle)?.backgroundColor ?? theme.colors.background,
-          maxHeight: height - insets.top - insets.bottom - 48, overflow: "hidden",
-          padding: 8, paddingTop: 8, paddingBottom: 8, paddingLeft: 8, paddingRight: 8 },
+          maxHeight: height - insets.top - (tabletSheet ? 0 : insets.bottom + 48), overflow: "hidden",
+          padding: 8, paddingTop: 8, ...(!tabletSheet && { paddingBottom: 8 }), paddingLeft: 8, paddingRight: 8 },
+        tabletSheet && { padding: 0, paddingTop: 0, paddingLeft: 0, paddingRight: 0, borderBottomLeftRadius: 0, borderBottomRightRadius: 0 },
       ]}
     >
       {tablet && props.scrollable ? <ScrollView nestedScrollEnabled keyboardShouldPersistTaps="handled"
@@ -99,6 +104,7 @@ function AnimatedPaperModalPresentation({
   onShown,
   children,
   presentation = "modal",
+  fullScreen = false,
   style,
   contentContainerStyle,
   contentWrapperStyle,
@@ -291,7 +297,7 @@ function AnimatedPaperModalPresentation({
     .manualActivation(true)
     .onTouchesDown((event, manager) => {
       const touch = event.changedTouches[0];
-      if (!touch || touch.y > 72) {
+      if (!touch || touch.y > (fullScreen ? top + 72 : 72)) {
         manager.fail();
         return;
       }
@@ -430,7 +436,8 @@ function AnimatedPaperModalPresentation({
                   width: "100%",
                   borderTopLeftRadius: 40,
                   borderTopRightRadius: 40,
-                  maxHeight: height - top,
+                  maxHeight: fullScreen ? height : height - top,
+                  height: fullScreen ? height : undefined,
                   paddingBottom:
                     keyboardAware && keyboardHeight > 0
                       ? Math.max(bottom, keyboardHeight + 20)

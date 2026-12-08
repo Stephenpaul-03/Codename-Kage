@@ -4,5 +4,4 @@ export type RootParamList = {
   VehicleDetails: { id: string };
   Settings: undefined;
   LogPreferences: undefined;
-  ComponentDemo: undefined;
 };

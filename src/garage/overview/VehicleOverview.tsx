@@ -1,14 +1,15 @@
 import React from "react";
 import { MaterialCommunityIcons as Icon } from "@expo/vector-icons";
-import { Alert, Keyboard, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { Button, TextInput } from "react-native-paper";
-import { AnimatedPaperModal } from "@/components/modal/modal";
-import { formatOdometer, garageType, useGaragePalette } from "../appearance";
+import { Keyboard, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Button, TextInput, useTheme } from "react-native-paper";
+import { AppBar, AppBarAction } from "@/components/layout/AppBar";
+import { ConfirmSheet } from "@/components/modal/ConfirmSheet";
+import { SheetModal } from "@/components/modal/SheetModal";
+import { formatLogCost, formatOdometer, garageType, useGaragePalette } from "../appearance";
 import { GarageDateField } from "../GarageDateField";
 import { useGarage } from "../GarageProvider";
 import { formatLogDate } from "../logs/entries";
 import type { Vehicle, VehicleDocument } from "../model";
-import { formatLogCost } from "../preferences";
 import { documentsByExpiry, expiryDays, type vehicleInsights } from "./metrics";
 
 const tabs = ["Insights", "Docs", "Info"] as const;
@@ -22,16 +23,14 @@ export function VehicleOverview({ vehicle, insights, logCount, onClose, onManage
   onSwitch: () => void;
 }) {
   const colors = useGaragePalette();
-  const { data } = useGarage();
   const [tab, setTab] = React.useState<(typeof tabs)[number]>("Insights");
-  const currency = data?.currencySymbol;
   const mileage = (value: number | null) => value === null ? "—" : `${value.toFixed(1)} km/l`;
   const metrics = [
     ["Average mileage", mileage(insights.averageMileage)],
     ["Last mileage", mileage(insights.lastMileage)],
-    ["Total spent", formatLogCost(insights.totalSpent, currency)],
-    ["This month", formatLogCost(insights.monthSpent, currency)],
-    ["Cost per km", insights.costPerKm === null ? "—" : formatLogCost(insights.costPerKm, currency)],
+    ["Total spent", formatLogCost(insights.totalSpent)],
+    ["This month", formatLogCost(insights.monthSpent)],
+    ["Cost per km", insights.costPerKm === null ? "—" : formatLogCost(insights.costPerKm)],
     ["Distance since added", `${formatOdometer(insights.distance)} km`],
   ];
   const fields = [
@@ -43,12 +42,7 @@ export function VehicleOverview({ vehicle, insights, logCount, onClose, onManage
   ];
 
   return <View accessibilityViewIsModal style={[styles.drawer, { backgroundColor: colors.background }]}>
-    <View style={styles.heading}>
-      <Text accessibilityRole="header" style={[garageType.title, styles.grow, { color: colors.text }]}>{vehicle.name}</Text>
-      <Pressable accessibilityRole="button" accessibilityLabel="Close vehicle overview" onPress={onClose} style={styles.close}>
-        <Icon name="close" size={23} color={colors.text} />
-      </Pressable>
-    </View>
+    <AppBar title={vehicle.name} actions={<AppBarAction icon="close" label="Close vehicle overview" onPress={onClose} />} />
     <View accessibilityRole="tablist" style={styles.tabs}>
       {tabs.map(item => <Pressable key={item} accessibilityRole="tab" accessibilityState={{ selected: tab === item }}
         onPress={() => setTab(item)} style={[styles.tab, { backgroundColor: tab === item ? colors.accent : colors.panel, borderColor: colors.line }]}>
@@ -121,6 +115,8 @@ function DocumentEditor({ vehicleId, document, visible, onDismiss, onHidden }: {
 }) {
   const colors = useGaragePalette();
   const { saveDocument, removeDocument } = useGarage();
+  const theme = useTheme();
+  const [confirmOpen, setConfirmOpen] = React.useState(false);
   const [name, setName] = React.useState(document?.name ?? "");
   const [expiry, setExpiry] = React.useState(document?.expiry ?? null);
   const [busy, setBusy] = React.useState(false);
@@ -138,43 +134,36 @@ function DocumentEditor({ vehicleId, document, visible, onDismiss, onHidden }: {
     } catch {
       setError(failure);
     } finally {
+      setConfirmOpen(false);
       pending.current = false;
       setBusy(false);
     }
   }
 
-  return <AnimatedPaperModal visible={visible} onDismiss={onDismiss} onHidden={onHidden}
-    presentation="sheet" dismissable={!busy} keyboardAware
-    contentContainerStyle={[styles.sheet, { backgroundColor: colors.panel }]}>
-    <ScrollView style={styles.sheetScroll} contentContainerStyle={styles.sheetContent} keyboardShouldPersistTaps="handled">
-      <Text accessibilityRole="header" style={[garageType.title, { color: colors.text }]}>{document ? "Edit document" : "Add document"}</Text>
+  return <>
+    <SheetModal visible={visible} title={document ? "Edit document" : "Add document"} onDismiss={onDismiss}
+      onHidden={onHidden} dismissable={!busy} keyboardAware>
       <TextInput label="Document name" mode="outlined" maxLength={100} value={name} onChangeText={setName} editable={!busy}
-        outlineColor={colors.line} theme={{ colors: { primary: colors.accent, background: colors.panel, onSurface: colors.text } }} />
+        outlineColor={colors.line} theme={{ colors: { primary: colors.accent, background: theme.colors.background, onSurface: colors.text } }} />
       <GarageDateField label="Expiry date (optional)" value={expiry} disabled={busy} onChange={setExpiry} />
       {expiry ? <Button textColor={colors.muted} disabled={busy} onPress={() => setExpiry(null)}>Clear expiry</Button> : null}
       {error ? <Text accessibilityRole="alert" style={[garageType.body, { color: colors.text }]}>{error}</Text> : null}
       <View style={styles.actions}>
-        {document ? <Button disabled={busy} textColor={colors.muted} onPress={() => {
-          Alert.alert("Remove document?", document.name, [
-            { text: "Cancel", style: "cancel" },
-            { text: "Remove", style: "destructive", onPress: () => persist(
-              () => removeDocument(vehicleId, document.id), "Couldn’t remove this document.",
-            ) },
-          ]);
-        }}>Remove</Button> : null}
+        {document ? <Button disabled={busy} textColor={colors.muted} onPress={() => setConfirmOpen(true)}>Remove</Button> : null}
         <Button textColor={colors.muted} disabled={busy} onPress={onDismiss}>Cancel</Button>
         <Button mode="contained" buttonColor={colors.accent} textColor={colors.onAccent} disabled={busy || !name.trim()}
           onPress={() => persist(() => saveDocument(vehicleId, name, expiry, document?.id), "Couldn’t save this document.")}>Save</Button>
       </View>
-    </ScrollView>
-  </AnimatedPaperModal>;
+    </SheetModal>
+    {document ? <ConfirmSheet visible={confirmOpen} title="Remove document?" message={document.name}
+      confirmLabel="Remove" busy={busy} onDismiss={() => setConfirmOpen(false)}
+      onConfirm={() => persist(() => removeDocument(vehicleId, document.id), "Couldn’t remove this document.")} /> : null}
+  </>;
 }
 
 const styles = StyleSheet.create({
   drawer: { flex: 1 },
-  heading: { paddingHorizontal: 16, paddingTop: 10, flexDirection: "row", alignItems: "center", gap: 10 },
   grow: { flex: 1 },
-  close: { width: 48, height: 48, alignItems: "center", justifyContent: "center" },
   tabs: { flexDirection: "row", gap: 6, paddingHorizontal: 16, paddingVertical: 10 },
   tab: { flex: 1, minHeight: 44, justifyContent: "center", alignItems: "center", borderRadius: 8, borderWidth: 1 },
   body: { padding: 16, gap: 12 },
@@ -183,8 +172,5 @@ const styles = StyleSheet.create({
   field: { gap: 4, paddingVertical: 8, borderBottomWidth: 1 },
   footer: { borderTopWidth: 1, padding: 8 },
   doc: { borderWidth: 1, borderRadius: 8, flexDirection: "row", gap: 9, alignItems: "center", padding: 12 },
-  sheet: { maxHeight: "92%", borderTopLeftRadius: 14, borderTopRightRadius: 14, overflow: "hidden" },
-  sheetScroll: { flexShrink: 1 },
-  sheetContent: { padding: 22, gap: 12 },
   actions: { flexDirection: "row", flexWrap: "wrap", justifyContent: "flex-end", gap: 6 },
 });
